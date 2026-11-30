@@ -1,9 +1,7 @@
+// Only Nitro 2 is installed here; the type import is erased, and Nitro 3's app has the same `close` hook.
+import type { NitroApp } from 'nitropack/types'
 import { content } from '#content/server'
 import type { ContentSurface } from '../content'
-
-interface NitroApp {
-  hooks: { hook: (name: 'close', fn: () => Promise<void>) => void }
-}
 
 // The module process watches its own instance for `/__nuxt_content` and HMR; server code reads this one.
 export default (nitroApp: NitroApp) => {
