@@ -57,7 +57,7 @@ export default defineNuxtModule<ModuleOptions>({
         ? resolve('./runtime/server/internal/content-config')
         : resolve('./runtime/server/internal/fallback-content')
     // `app/content.ts` configures the browser instance, as `server/content.ts` does the server one.
-    let appContentPath = resolveLayerAppFile(nuxt, 'content.ts')?.slice(0, -'.ts'.length)
+    let appContentPath = resolveLayerAppFile(nuxt, 'content.ts')
     // `app/content.worker.ts` runs instances in a web worker.
     let workerContentPath = resolveLayerAppFile(nuxt, 'content.worker.ts')
     // Both are new in v4: the v3 compat layer has its own browser search.
@@ -67,6 +67,8 @@ export default defineNuxtModule<ModuleOptions>({
       }
       appContentPath = workerContentPath = undefined
     }
+    // Both load the manifest and snapshots in the browser, so server-only mode publishes them.
+    const publicSnapshots = !!(appContentPath || workerContentPath)
 
     /**
      * Build config
@@ -122,7 +124,7 @@ export default defineNuxtModule<ModuleOptions>({
     /**
      * Server
      */
-    const content = await setupContent(serverContentPath, nuxt, options, contentCollections, highlight, toc, anchorLinks, !!(appContentPath || workerContentPath))
+    const content = await setupContent(serverContentPath, nuxt, options, contentCollections, highlight, toc, anchorLinks, publicSnapshots)
     // A build reads every document once, shared by the types and components templates.
     const readContent = content && !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
