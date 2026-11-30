@@ -34,7 +34,6 @@ describe('body', async () => {
     expect(html).toContain('Use the module.')
   })
 
-  // Rendered by default in v3: footnotes, emoji shortcodes and `{{ }}` bindings.
   it('renders footnotes, emoji and frontmatter bindings', async () => {
     const html = await $fetch<string>('/')
     expect(html).toContain('footnote<sup class="footnote-ref"><a href="#fn-1" id="fnref-1">[1]</a></sup> and an emoji 🚀.')
