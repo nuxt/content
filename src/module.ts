@@ -96,7 +96,7 @@ export default defineNuxtModule<ModuleOptions>({
       }),
     })
     nuxt.options.alias['@nuxt/content/app'] = resolve('./runtime/client-content/app')
-    nuxt.options.alias['@nuxt/content/worker'] = resolve('./runtime/client-content/worker')
+    nuxt.options.alias['@nuxt/content/worker'] = resolve('./runtime/client-content/worker/index')
 
     nuxt.options.nitro.replace = defu(nuxt.options.nitro.replace, {
       'import.meta.rootDir': JSON.stringify(nuxt.options.rootDir),
@@ -244,7 +244,7 @@ export default defineNuxtModule<ModuleOptions>({
  */
 async function setupWorker(workerPath: string, names: string[], nuxt: Nuxt) {
   const { resolve } = createResolver(import.meta.url)
-  const runtime = await resolvePath(resolve('./runtime/client-content/worker'))
+  const runtime = await resolvePath(resolve('./runtime/client-content/worker/index'))
   // Written to disk: Vite bundles workers without Nuxt's plugins, which serve the other templates from memory.
   const entry = addTemplate({
     // Names the worker's chunk, `content-worker-<hash>.js`.
@@ -271,7 +271,7 @@ async function setupWorker(workerPath: string, names: string[], nuxt: Nuxt) {
       }
     }
   })
-  addImports({ name: 'useNuxtContentWorker', from: resolve('./runtime/client-content/worker-client') })
+  addImports({ name: 'useNuxtContentWorker', from: resolve('./runtime/client-content/worker/client') })
 
   nuxt.options.vite.optimizeDeps = defu(nuxt.options.vite.optimizeDeps, {
     // Pre-bundled, it can't find its `sqlite3.wasm` next to it.

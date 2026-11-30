@@ -25,7 +25,7 @@
     "./v3": "./dist/runtime/v3/index.js",
     "./v3/server": "./dist/runtime/v3/composables.server.js",
     "./app": "./dist/runtime/client-content/app.js",
-    "./worker": "./dist/runtime/client-content/worker.js",
+    "./worker": "./dist/runtime/client-content/worker/index.js",
     "./utils": "./dist/runtime/utils/index.js",
     "./server": "./dist/runtime/server/content.js"
   },

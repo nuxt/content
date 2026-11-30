@@ -3,8 +3,8 @@ import type { SearchOptions, SearchResult } from 'comark-content'
 import { createContentClient, type ContentClient, type ContentFetch } from 'comark-content/client'
 import searchClient from 'comark-content/plugins/sqlite-full-text-search/client'
 import { connectContentWorker, type ContentWorker } from 'comark-content/worker'
-import { HMR_REMOVE_EVENT, HMR_UPDATE_EVENT } from '../utils/hmr'
-import type { NuxtContentWorkerBasePaths } from './worker'
+import { HMR_REMOVE_EVENT, HMR_UPDATE_EVENT } from '../../utils/hmr'
+import type { NuxtContentWorkerBasePaths } from '.'
 
 /** Matches the `searchStatus` prop of Nuxt UI's `<UContentSearch>`. */
 export type NuxtContentWorkerStatus = 'idle' | 'loading' | 'ready' | 'error'
