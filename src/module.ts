@@ -1,7 +1,7 @@
 import { comarkContent, contentHub, generateSourceTypes, isParsedSource, readArtifact } from 'comark-content'
 import defu from 'defu'
 import type { CacheArtifact, ContentSource, Manifest, AnyComarkContent, ContentHub, ParsedSnapshot, TypegenFieldContext } from 'comark-content'
-import { defineNuxtModule, createResolver, addServerImports, addServerHandler, addImports, addComponent, addPlugin, addTemplate, addPrerenderRoutes, addDevServerHandler, addTypeTemplate, addServerTemplate, getNitroVersion, resolveServerVariant, useLogger } from '@nuxt/kit'
+import { defineNuxtModule, createResolver, addServerImports, addServerHandler, addImports, addComponent, addPlugin, addTemplate, addPrerenderRoutes, addDevServerHandler, addNitroPlugin, addTypeTemplate, addServerTemplate, getNitroVersion, resolveServerVariant, useLogger } from '@nuxt/kit'
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import type { Nuxt } from 'nuxt/schema'
@@ -526,6 +526,7 @@ async function setupContent(contentPath: string, nuxt: Nuxt, options: ModuleOpti
         setupHmr(content, nuxt)
         const unwatch = await content.watch()
         nuxt.hook('close', unwatch)
+        addNitroPlugin(resolve('./runtime/server/internal/watch.dev'))
       }
     }
   }
