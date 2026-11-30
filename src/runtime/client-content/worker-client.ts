@@ -1,4 +1,4 @@
-import { readonly, shallowRef, toValue, unref, watch, type MaybeRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { getCurrentScope, onScopeDispose, readonly, shallowRef, toValue, unref, watch, type MaybeRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { SearchOptions, SearchResult } from 'comark-content'
 import { createContentClient, type ContentClient, type ContentFetch } from 'comark-content/client'
 import searchClient from 'comark-content/plugins/sqlite-full-text-search/client'
@@ -46,6 +46,8 @@ let worker: ContentWorker | undefined
 /** Where the worker loads each instance from. */
 let basePaths: NuxtContentWorkerBasePaths = {}
 let hmr = false
+/** Called when the worker fails, so no composable keeps reporting `ready` for it. */
+const onFailure = new Set<() => void>()
 
 // The worker answers `handler()` requests, so the client is the one `server-only.ts` uses over HTTP.
 const clientOptions = {
@@ -72,6 +74,7 @@ function start() {
     connection.terminate()
     worker = undefined
     warmed.clear()
+    for (const notify of onFailure) notify()
   }
   instance.addEventListener('error', reset)
   instance.addEventListener('messageerror', reset)
@@ -145,6 +148,10 @@ export function useNuxtContentWorker(options: UseNuxtContentWorkerOptions = {}):
 
   if (import.meta.client) {
     watch([names, paths], () => started && warmup().catch(() => {}))
+    // The next read warms the new worker up, and `status` turns `ready` again once it has.
+    const failed = () => status.value === 'ready' && (status.value = 'error')
+    onFailure.add(failed)
+    if (getCurrentScope()) onScopeDispose(() => onFailure.delete(failed))
   }
 
   function ready() {
