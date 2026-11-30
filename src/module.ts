@@ -84,7 +84,8 @@ export default defineNuxtModule<ModuleOptions>({
 
     // Point the entries' imports at the runtime: the package exports target `dist/runtime/*.js`, which a stubbed build doesn't emit.
     nuxt.options.nitro.alias = defu(nuxt.options.nitro.alias, {
-      '@nuxt/content/content': resolve('./runtime/server/content'),
+      '@nuxt/content/server': resolve('./runtime/server/content'),
+      '@nuxt/content/v3/server': resolve('./runtime/v3/composables.server'),
       '#content/server': serverContentPath,
       // Kit picks the Nitro 3 file on Nuxt 5, so Nuxt doesn't apply its Nitro v2 compatibility layer to the module.
       '#content/storage': resolveServerVariant({
