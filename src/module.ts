@@ -261,7 +261,8 @@ async function setupWorker(workerPath: string, names: string[], nuxt: Nuxt) {
   // Vite lists the worker as an asset of the app's entry, which Nuxt would preload on every page.
   nuxt.hook('build:manifest', (manifest) => {
     for (const chunk of Object.values(manifest)) {
-      if (/^(?:.*\/)?content-worker-[\w-]+\.js$/.test(chunk.file)) {
+      // Matched by name: the manifest entry of a worker has no `name` or `src`. Also matches an unhashed `entryFileNames`.
+      if (/(?:^|\/)content-worker(?:-[\w-]+)?\.js$/.test(chunk.file)) {
         chunk.preload = false
         chunk.prefetch = false
       }
