@@ -48,8 +48,8 @@ let worker: ContentWorker | undefined
 /** Where the worker loads each instance from. */
 let basePaths: NuxtContentWorkerBasePaths = {}
 let hmr = false
-/** Called when the worker fails, so no composable keeps reporting `ready` for it. */
-const onFailure = new Set<() => void>()
+/** Called with the next status when the worker is dropped, so no composable keeps reporting `ready` for it. */
+const onDrop = new Set<(status: 'idle' | 'error') => void>()
 
 // The worker answers `handler()` requests, so the client is the one `server-only.ts` uses over HTTP.
 const clientOptions = {
@@ -76,7 +76,7 @@ function start() {
     connection.terminate()
     worker = undefined
     warmed.clear()
-    for (const notify of onFailure) notify()
+    for (const notify of onDrop) notify('error')
   }
   instance.addEventListener('error', reset)
   instance.addEventListener('messageerror', reset)
@@ -97,6 +97,7 @@ function useBasePaths(paths: NuxtContentWorkerBasePaths) {
   worker = undefined
   warmed.clear()
   basePaths = paths
+  for (const notify of onDrop) notify('idle')
 }
 
 function warmOne(name: string) {
@@ -151,9 +152,9 @@ export function useNuxtContentWorker(options: UseNuxtContentWorkerOptions = {}):
   if (import.meta.client) {
     watch([names, paths], () => started && warmup().catch(() => {}))
     // The next read warms the new worker up, and `status` turns `ready` again once it has.
-    const failed = () => status.value === 'ready' && (status.value = 'error')
-    onFailure.add(failed)
-    if (getCurrentScope()) onScopeDispose(() => onFailure.delete(failed))
+    const dropped = (next: 'idle' | 'error') => status.value === 'ready' && (status.value = next)
+    onDrop.add(dropped)
+    if (getCurrentScope()) onScopeDispose(() => onDrop.delete(dropped))
   }
 
   function ready() {

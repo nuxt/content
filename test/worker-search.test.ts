@@ -146,6 +146,20 @@ describe('search in a web worker, on a static host', async () => {
     await page.close()
   })
 
+  it('stops reporting `ready` when another `basePath` replaces the worker, and warms the new one on the next read', { timeout: 60_000 }, async () => {
+    const page = await browser.newPage()
+    await page.goto(url)
+    await page.locator('#status', { hasText: 'ready' }).waitFor({ timeout: 30_000 })
+
+    await page.evaluate(() => (window as unknown as { __other: { warmup: () => Promise<void> } }).__other.warmup())
+    await page.locator('#status', { hasText: 'idle' }).waitFor()
+
+    const ids = await page.evaluate(() => (window as unknown as { __worker: { search: (q: string) => Promise<SearchResult[]> } }).__worker.search('wombat').then(results => results.map(result => result.id).sort()))
+    expect(ids).toEqual(['/docs/en/install#configure-the-worker', '/docs/fr/install#configurer-le-worker'])
+    await page.locator('#status', { hasText: 'ready' }).waitFor()
+    await page.close()
+  })
+
   it('stops reporting `ready` when the worker fails, and recovers on the next read', { timeout: 60_000 }, async () => {
     const page = await browser.newPage()
     await page.goto(url)
