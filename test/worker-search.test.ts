@@ -42,12 +42,12 @@ describe('search in a web worker, on a static host', async () => {
 
   // sqlite-wasm references its own worker API and OPFS helper, which an in-memory database never loads.
   it('drops sqlite-wasm\'s unused files from the content worker only', () => {
-    const dir = join(publicDir, '_nuxt')
+    const dir = join(publicDir, '_nuxt/workers')
     const files = readdirSync(dir)
     const chunk = (prefix: string) => readFileSync(join(dir, files.find(file => file.startsWith(prefix))!), 'utf8')
     const emitted = /sqlite3-(?:worker1|opfs-async-proxy)-[\w-]+\.m?js/
-    expect(chunk('content-worker-')).not.toMatch(emitted)
-    expect(chunk('other.worker-')).toMatch(emitted)
+    expect(chunk('search-content-worker-')).not.toMatch(emitted)
+    expect(chunk('search-other.worker-')).toMatch(emitted)
   })
 
   it('doesn\'t preload the worker with the page', () => {
@@ -111,7 +111,7 @@ describe('search in a web worker, on a static host', async () => {
 
     // Nor in the scripts the page itself runs: only the worker's own script has it.
     // Nuxt preloads the app's other worker like any chunk; it's not the content worker.
-    const scripts = mainResources.filter(name => name.endsWith('.js') && name !== worker!.url() && !name.includes('/other.worker-'))
+    const scripts = mainResources.filter(name => name.endsWith('.js') && name !== worker!.url() && !name.includes('/search-other.worker-'))
     expect(scripts.length).toBeGreaterThan(0)
     const withSqlite = []
     for (const script of scripts) {
@@ -166,7 +166,7 @@ describe('search in a web worker, on a static host', async () => {
   it('starts a new worker after the previous one failed', { timeout: 60_000 }, async () => {
     const page = await browser.newPage()
     // The worker script fails to load once, as on a flaky network.
-    await page.route('**/_nuxt/content-worker-*.js', route => route.abort(), { times: 1 })
+    await page.route('**/_nuxt/workers/search-content-worker-*.js', route => route.abort(), { times: 1 })
     await page.goto(url)
     await page.locator('#status', { hasText: 'error' }).waitFor({ timeout: 30_000 })
 

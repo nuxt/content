@@ -258,11 +258,14 @@ async function setupWorker(workerPath: string, names: string[], nuxt: Nuxt) {
     ].join('\n') + '\n',
   })
   nuxt.options.alias['@nuxt/content/worker-entry'] = entry.dst
+  // Written by the worker bundle, which Vite builds before the app's manifest.
+  const workerFiles = new Set<string>()
   // Vite lists the worker as an asset of the app's entry, which Nuxt would preload on every page.
   nuxt.hook('build:manifest', (manifest) => {
+    const assetsDir = nuxt.options.app.buildAssetsDir.replace(/^\/+|\/+$/g, '')
     for (const chunk of Object.values(manifest)) {
-      // Matched by name: the manifest entry of a worker has no `name` or `src`. Also matches an unhashed `entryFileNames`.
-      if (/(?:^|\/)content-worker(?:-[\w-]+)?\.js$/.test(chunk.file)) {
+      // Matched by file: the manifest entry of a worker has no `name` or `src`, and its `file` is relative to `buildAssetsDir`.
+      if (workerFiles.has(assetsDir ? `${assetsDir}/${chunk.file}` : chunk.file)) {
         chunk.preload = false
         chunk.prefetch = false
       }
@@ -278,28 +281,34 @@ async function setupWorker(workerPath: string, names: string[], nuxt: Nuxt) {
   nuxt.options.vite.worker = {
     ...nuxt.options.vite.worker,
     // Vite flattens nested and pending plugin lists, so the app's are kept as one entry.
-    plugins: () => [workerPlugins?.(), sqliteWorkerFilesPlugin(entry.dst)],
+    plugins: () => [workerPlugins?.(), contentWorkerPlugin(entry.dst, workerFiles)],
   }
 }
 
 /**
+ * Records the content worker's output file, and drops sqlite-wasm's unused files from it.
  * sqlite-wasm references its Worker1 API and OPFS helper with `new URL(…, import.meta.url)`, so Vite emits both.
  * An in-memory database loads neither, so they throw instead; sqlite-wasm catches the failed OPFS install.
  * TODO: use the plugin from comark-content once it ships there.
  */
-function sqliteWorkerFilesPlugin(entry: string) {
-  const files = /new URL\("(sqlite3-worker1\.mjs|sqlite3-opfs-async-proxy\.js)", import\.meta\.url\)/
+function contentWorkerPlugin(entry: string, files: Set<string>) {
+  const sqliteFiles = /new URL\("(sqlite3-worker1\.mjs|sqlite3-opfs-async-proxy\.js)", import\.meta\.url\)/
   // Vite creates the worker plugins for each worker bundle: only the content worker's rewrites, the app's other workers keep both files.
   let active = false
   return {
-    name: 'nuxt-content:sqlite-worker-files',
+    name: 'nuxt-content:worker',
     enforce: 'pre' as const,
     buildStart(options: { input: string[] | Record<string, string> }) {
       active = Object.values(options.input).includes(entry)
     },
+    generateBundle(_: unknown, bundle: Record<string, { type: string, isEntry?: boolean, fileName: string }>) {
+      for (const chunk of Object.values(bundle)) {
+        if (active && chunk.type === 'chunk' && chunk.isEntry) files.add(chunk.fileName)
+      }
+    },
     transform: {
-      filter: { id: /[\\/]@sqlite\.org[\\/]sqlite-wasm[\\/]/, code: files },
-      handler: (code: string) => active ? code.replace(new RegExp(files, 'g'), (_, file: string) => `(() => { throw new Error(${JSON.stringify(`\`${file}\` isn't bundled with the Nuxt Content worker.`)}) })()`) : undefined,
+      filter: { id: /[\\/]@sqlite\.org[\\/]sqlite-wasm[\\/]/, code: sqliteFiles },
+      handler: (code: string) => active ? code.replace(new RegExp(sqliteFiles, 'g'), (_, file: string) => `(() => { throw new Error(${JSON.stringify(`\`${file}\` isn't bundled with the Nuxt Content worker.`)}) })()`) : undefined,
     },
   }
 }
