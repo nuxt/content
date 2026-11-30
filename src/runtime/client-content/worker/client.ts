@@ -152,7 +152,12 @@ export function useNuxtContentWorker(options: UseNuxtContentWorkerOptions = {}):
   if (import.meta.client) {
     watch([names, paths], () => started && warmup().catch(() => {}))
     // The next read warms the new worker up, and `status` turns `ready` again once it has.
-    const dropped = (next: 'idle' | 'error') => status.value === 'ready' && (status.value = next)
+    const dropped = (next: 'idle' | 'error') => {
+      if (status.value !== 'ready' && status.value !== 'loading') return
+      // A pending load belongs to the dropped worker, so it no longer sets `status`.
+      current = undefined
+      status.value = next
+    }
     onDrop.add(dropped)
     if (getCurrentScope()) onScopeDispose(() => onDrop.delete(dropped))
   }

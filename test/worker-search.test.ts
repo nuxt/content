@@ -154,8 +154,19 @@ describe('search in a web worker, on a static host', async () => {
     await page.evaluate(() => (window as unknown as { __other: { warmup: () => Promise<void> } }).__other.warmup())
     await page.locator('#status', { hasText: 'idle' }).waitFor()
 
-    const ids = await page.evaluate(() => (window as unknown as { __worker: { search: (q: string) => Promise<SearchResult[]> } }).__worker.search('wombat').then(results => results.map(result => result.id).sort()))
-    expect(ids).toEqual(['/docs/en/install#configure-the-worker', '/docs/fr/install#configurer-le-worker'])
+    const search = () => page.evaluate(() => (window as unknown as { __worker: { search: (q: string) => Promise<SearchResult[]> } }).__worker.search('wombat').then(results => results.map(result => result.id).sort()))
+    expect(await search()).toEqual(['/docs/en/install#configure-the-worker', '/docs/fr/install#configurer-le-worker'])
+    await page.locator('#status', { hasText: 'ready' }).waitFor()
+
+    // A load still pending on the replaced worker doesn't turn `ready` either.
+    await page.evaluate(() => {
+      const { __worker, __other } = window as unknown as { __worker: { warmup: () => Promise<void> }, __other: { warmup: () => Promise<void> } }
+      __worker.warmup()
+      __other.warmup()
+    })
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)))
+    await expect(page.locator('#status').textContent()).resolves.toContain('idle')
+    expect(await search()).toEqual(['/docs/en/install#configure-the-worker', '/docs/fr/install#configurer-le-worker'])
     await page.locator('#status', { hasText: 'ready' }).waitFor()
     await page.close()
   })

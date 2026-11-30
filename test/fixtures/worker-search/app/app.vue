@@ -15,7 +15,7 @@ watch(status, value => statuses.push(value))
 // Hydrate the worker once the page is idle, so the first query is answered from a ready index.
 onNuxtReady(warmup)
 onMounted(() => Object.assign(window, {
-  __worker: { search, get, instances, statuses, basePaths },
+  __worker: { search, get, warmup, instances, statuses, basePaths },
   __other: { warmup: other.warmup },
   // Never called: Vite bundles it all the same.
   __otherWorker: () => new Worker(new URL('./other.worker.ts', import.meta.url), { type: 'module' }),
