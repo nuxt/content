@@ -59,13 +59,13 @@ export default defineNuxtModule<ModuleOptions>({
     // `app/content.ts` configures the browser instance, as `server/content.ts` does the server one.
     let appContentPath = resolveLayerAppFile(nuxt, 'content.ts')?.slice(0, -'.ts'.length)
     // `app/content.worker.ts` runs instances in a web worker.
-    let workerPath = resolveLayerAppFile(nuxt, 'content.worker.ts')
+    let workerContentPath = resolveLayerAppFile(nuxt, 'content.worker.ts')
     // Both are new in v4: the v3 compat layer has its own browser search.
-    if (options.compatibilityVersion !== 4 && (appContentPath || workerPath)) {
-      for (const file of [appContentPath && 'app/content.ts', workerPath && 'app/content.worker.ts'].filter(Boolean)) {
+    if (options.compatibilityVersion !== 4 && (appContentPath || workerContentPath)) {
+      for (const file of [appContentPath && 'app/content.ts', workerContentPath && 'app/content.worker.ts'].filter(Boolean)) {
         logger.warn(`\`${file}\` is only used with \`compatibilityVersion: 4\`, ignoring it.`)
       }
-      appContentPath = workerPath = undefined
+      appContentPath = workerContentPath = undefined
     }
 
     /**
@@ -122,7 +122,7 @@ export default defineNuxtModule<ModuleOptions>({
     /**
      * Server
      */
-    const content = await setupContent(serverContentPath, nuxt, options, contentCollections, highlight, toc, anchorLinks, !!(appContentPath || workerPath))
+    const content = await setupContent(serverContentPath, nuxt, options, contentCollections, highlight, toc, anchorLinks, !!(appContentPath || workerContentPath))
     // A build reads every document once, shared by the types and components templates.
     const readContent = content && !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
@@ -132,7 +132,7 @@ export default defineNuxtModule<ModuleOptions>({
     /**
      * Browser
      */
-    if (appContentPath || workerPath) {
+    if (appContentPath) {
       // `createNuxtContent()` is synchronous, so it can't fetch the manifest to know the instances.
       nuxt.options.vite.define = defu(nuxt.options.vite.define, {
         'import.meta.content.sources': JSON.stringify(content ? resolveInstanceNames(content) : []),
@@ -142,8 +142,12 @@ export default defineNuxtModule<ModuleOptions>({
     addImports({ name: 'content', from: clientContentPath })
     // A dynamic import deadlocks the client's top-level `await` on Nuxt 4.7; the stub keeps sqlite out of v4 bundles.
     nuxt.options.alias['#content-wasm-plugins'] = resolve(`./runtime/v3/content-plugins.${options.compatibilityVersion === 3 ? 'wasm' : 'stub'}`)
-    if (workerPath) {
-      await setupWorker(workerPath, content ? resolveInstanceNames(content) : [], nuxt)
+
+    /**
+     * Browser worker
+     */
+    if (workerContentPath) {
+      await setupWorker(workerContentPath, content ? resolveInstanceNames(content) : [], nuxt)
     }
 
     /**
@@ -242,7 +246,7 @@ export default defineNuxtModule<ModuleOptions>({
  * Bundle `app/content.worker.ts` into a web worker, which Vite builds from a generated entry as its own chunk.
  * Only the worker imports the file, so its plugins never reach the app's bundle.
  */
-async function setupWorker(workerPath: string, names: string[], nuxt: Nuxt) {
+async function setupWorker(workerContentPath: string, names: string[], nuxt: Nuxt) {
   const { resolve } = createResolver(import.meta.url)
   const runtime = await resolvePath(resolve('./runtime/client-content/worker/index'))
   // Written to disk: Vite bundles workers without Nuxt's plugins, which serve the other templates from memory.
@@ -251,13 +255,15 @@ async function setupWorker(workerPath: string, names: string[], nuxt: Nuxt) {
     filename: 'content/content-worker.mjs',
     write: true,
     getContents: () => [
-      `import definition from ${JSON.stringify(workerPath)}`,
+      `import definition from ${JSON.stringify(workerContentPath)}`,
       `import { startNuxtContentWorker } from ${JSON.stringify(runtime)}`,
       // The `app.baseURL` of the build: a base set at runtime with `NUXT_APP_BASE_URL` isn't supported.
       `startNuxtContentWorker(definition, ${JSON.stringify(names)}, ${JSON.stringify(nuxt.options.app.baseURL)})`,
     ].join('\n') + '\n',
   })
   nuxt.options.alias['@nuxt/content/worker-entry'] = entry.dst
+  // `useNuxtContentWorker()` defaults to every instance, without fetching the manifest.
+  nuxt.options.vite.define = defu(nuxt.options.vite.define, { 'import.meta.content.sources': JSON.stringify(names) })
   // Written by the worker bundle, which Vite builds before the app's manifest.
   const workerFiles = new Set<string>()
   // Vite lists the worker as an asset of the app's entry, which Nuxt would preload on every page.
