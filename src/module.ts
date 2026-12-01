@@ -470,11 +470,11 @@ async function setupContent(contentPath: string, nuxt: Nuxt, options: ModuleOpti
     contentEntryPath: resolve('./runtime/server/content'),
   })
   // A separate surface, so the dev plugins and `basePath` don't mutate the instance Nitro imports.
-  // `createNuxtContent()` already installed the v3 plugins with a shared database.
-  const alreadyHasV3 = Boolean(imported.content && 'query' in imported.content)
+  // Skipped when `createNuxtContent()` already installed the v3 plugins with a shared database.
+  const addV3Plugins = options.compatibilityVersion === 3 && !('query' in imported.content)
   const content = await cloneSurface(imported.content, {
     basePath: '/__NCDEV__/__nuxt_content',
-    plugins: alreadyHasV3 || options.compatibilityVersion !== 3 ? [] : v3ServerPlugins(),
+    plugins: addV3Plugins ? v3ServerPlugins() : [],
   })
 
   const sourceNames = resolveInstanceNames(content)
