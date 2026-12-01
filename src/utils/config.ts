@@ -21,6 +21,10 @@ export type ImportContentOptions = {
   anchorLinks?: string[]
   /** This module's `@nuxt/content/server` entry, so it resolves without going through `dist` (stubbed builds). */
   contentEntryPath?: string
+  /** The app's aliases, such as `nuxt.options.alias`. */
+  alias?: Record<string, string>
+  /** Value of `import.meta.dev`. */
+  dev?: boolean
 }
 
 function createContentJiti(rootDir: string, options: ImportContentOptions) {
@@ -30,12 +34,14 @@ function createContentJiti(rootDir: string, options: ImportContentOptions) {
     moduleCache: false,
     fsCache: false,
     alias: {
+      ...options.alias,
       ...(options.highlightPath ? { '#content/highlight': options.highlightPath } : {}),
       ...(options.contentEntryPath ? { '@nuxt/content/server': options.contentEntryPath } : {}),
     },
     transform: (opts) => {
       const source = opts.source
         .replace(/import\.meta\.rootDir/g, JSON.stringify(rootDir))
+        .replace(/import\.meta\.dev\b/g, JSON.stringify(options.dev ?? false))
         .replace(/import\.meta\.content\.collections/g, JSON.stringify(options.collections ?? {}))
         .replace(/import\.meta\.content\.highlight/g, JSON.stringify(options.highlight ?? false))
         .replace(/import\.meta\.content\.toc/g, JSON.stringify(options.toc ?? {}))

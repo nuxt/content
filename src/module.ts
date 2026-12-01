@@ -555,6 +555,8 @@ async function setupContent(contentPath: string, nuxt: Nuxt, options: ModuleOpti
     toc,
     anchorLinks,
     contentEntryPath: resolve('./runtime/server/content'),
+    alias: nuxt.options.alias,
+    dev: nuxt.options.dev,
   })
   // A separate surface, so the dev plugins and `basePath` don't mutate the instance Nitro imports.
   // `createNuxtContent()` already installed the v3 plugins with a shared database.
