@@ -5,14 +5,16 @@ import { createContentClient } from 'comark-content/client'
 // inferred, it is emitted as `any` and `content.get()` loses the generated content types.
 export const content: ContentClient = createContentClient({
   basePath: '/__nuxt_content',
-  // Static builds prerender `navigation.json`, which servers also answer.
-  // Static hosts have no `/get/` files, so 404 resolves to `null` like a server's missing document.
   fetch: (url, options) => {
-    if (url === '/__nuxt_content/navigation') return globalThis.$fetch<any>(`${url}.json`, options)
-    return globalThis.$fetch<any>(url, options).catch((error) => {
-      if (error.status === 404 && url.startsWith('/__nuxt_content/get/')) return null
-      throw error
-    })
+    if (url === '/__nuxt_content/navigation') {
+      // Static builds prerender `navigation.json`, which servers also answer.
+      return globalThis.$fetch<any>(`${url}.json`, options)
+    }
+    if (url.startsWith('/__nuxt_content/get/')) {
+      // Static hosts have no route for documents: a 404 is a missing one, which servers answer with `null`.
+      return globalThis.$fetch<any>(url, options).catch(error => error.status === 404 ? null : Promise.reject(error))
+    }
+    return globalThis.$fetch<any>(url, options)
   },
   plugins: import.meta.content.compatibilityVersion === 3 ? (await import('../v3/content-plugins.client')).v3ClientPlugins() : [],
 })
