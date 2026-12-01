@@ -35,10 +35,10 @@ describe('resolveHighlightOptions', () => {
     expect(await resolveHighlightOptions(false, nuxt)).toBe(false)
   })
 
-  it('warns and disables highlighting when shiki is not installed', async () => {
+  it('warns and disables highlighting when `shiki` or `@comark/plugin-shiki` is not installed', async () => {
     kit.installed = false
     expect(await resolveHighlightOptions({ theme: 'github-dark' }, nuxt)).toBe(false)
-    expect(kit.warn).toHaveBeenCalledWith(expect.stringContaining('Install `shiki`'))
+    expect(kit.warn).toHaveBeenCalledWith(expect.stringContaining('Install `shiki` and `@comark/plugin-shiki`'))
   })
 
   it('maps the v3 `default`/`dark` themes to light/dark', async () => {
@@ -59,19 +59,23 @@ describe('resolveHighlightOptions', () => {
     expect(kit.warn).toHaveBeenCalledTimes(2)
   })
 
-  describe('with `shiki` installed outside the project', () => {
-    // Out of the repository, so `shiki` doesn't resolve from the repository's own `node_modules`.
+  describe('with highlighting dependencies installed outside the project', () => {
+    // Out of the repository, so they don't resolve from the repository's own `node_modules`.
     const root = mkdtempSync(join(tmpdir(), 'content-highlight-'))
     const rootDir = join(root, 'app')
     const layerModules = join(root, 'layer/node_modules')
+    const shikiOnlyModules = join(root, 'shiki-only/node_modules')
     mkdirSync(rootDir)
-    mkdirSync(layerModules, { recursive: true })
+    mkdirSync(join(layerModules, '@comark'), { recursive: true })
+    mkdirSync(shikiOnlyModules, { recursive: true })
     // pnpm installs a layer's dependencies in the layer's own `node_modules`.
     symlinkSync(realpathSync('node_modules/shiki'), join(layerModules, 'shiki'))
+    symlinkSync(realpathSync('node_modules/@comark/plugin-shiki'), join(layerModules, '@comark/plugin-shiki'))
+    symlinkSync(realpathSync('node_modules/shiki'), join(shikiOnlyModules, 'shiki'))
 
     // Run as Nuxt does, where `ensureDependencyInstalled` also reads `modulesDir` from the Nuxt context.
-    const resolveWith = (modulesDir: string[]) => {
-      const nuxt = { options: { rootDir, modulesDir, _prepare: true } } as unknown as Nuxt
+    const resolveWith = (...extra: string[]) => {
+      const nuxt = { options: { rootDir, modulesDir: [join(rootDir, 'node_modules'), ...extra], _prepare: true } } as unknown as Nuxt
       return runWithNuxtContext(nuxt, () => resolveHighlightOptions({ theme: 'github-light' }, nuxt))
     }
 
@@ -80,15 +84,18 @@ describe('resolveHighlightOptions', () => {
     })
     afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-    it('loads `shiki` from a layer\'s `modulesDir`', async () => {
-      const resolved = await resolveWith([join(rootDir, 'node_modules'), layerModules])
+    it('loads them from a layer\'s `modulesDir`', async () => {
+      const resolved = await resolveWith(layerModules)
       expect(resolved && resolved.themes).toEqual({ light: 'github-light', dark: undefined })
       expect(kit.warn).not.toHaveBeenCalled()
     })
 
-    it('warns instead of crashing when no `modulesDir` has `shiki`', async () => {
-      expect(await resolveWith([join(rootDir, 'node_modules')])).toBe(false)
-      expect(kit.warn).toHaveBeenCalledWith(expect.stringContaining('Install `shiki`'))
+    it.each([
+      { label: 'no `modulesDir` has `shiki`', extra: [] as string[] },
+      { label: '`shiki` is installed without `@comark/plugin-shiki`', extra: [shikiOnlyModules] },
+    ])('warns instead of crashing when $label', async ({ extra }) => {
+      expect(await resolveWith(...extra)).toBe(false)
+      expect(kit.warn).toHaveBeenCalledWith(expect.stringContaining('Install `shiki` and `@comark/plugin-shiki`'))
     })
   })
 })
