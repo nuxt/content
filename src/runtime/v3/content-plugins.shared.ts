@@ -1,3 +1,4 @@
 export function v3Enabled(enabled?: boolean) {
-  return enabled ?? (import.meta.content?.compatibilityVersion ?? 3) === 3
+  // No `?.`: Nitro, Vite and the module's loader replace this exact expression.
+  return enabled ?? import.meta.content.compatibilityVersion === 3
 }

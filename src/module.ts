@@ -461,6 +461,7 @@ async function setupContent(contentPath: string, nuxt: Nuxt, options: ModuleOpti
   const { resolve } = createResolver(import.meta.url)
 
   const imported = await importContent(nuxt.options.rootDir, contentPath, {
+    compatibilityVersion: options.compatibilityVersion,
     collections,
     highlight,
     highlightPath: resolve('./runtime/server/internal/highlight.node'),

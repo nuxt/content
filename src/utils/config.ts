@@ -11,6 +11,8 @@ import type { ResolvedTocOptions } from './toc'
 export type ImportContentOptions = {
   /** Collections resolved from the layers' v3 `content.config.ts` files. */
   collections?: ResolvedContentCollections
+  /** Resolved `content.compatibilityVersion`, `3` by default. */
+  compatibilityVersion?: 3 | 4
   /** Resolved `content.build.markdown.highlight`, `false` when disabled. */
   highlight?: ResolvedHighlightOptions | false
   /** Module-process implementation of the `#content/highlight` virtual module. */
@@ -36,6 +38,7 @@ function createContentJiti(rootDir: string, options: ImportContentOptions) {
     transform: (opts) => {
       const source = opts.source
         .replace(/import\.meta\.rootDir/g, JSON.stringify(rootDir))
+        .replace(/import\.meta\.content\.compatibilityVersion/g, JSON.stringify(options.compatibilityVersion ?? 3))
         .replace(/import\.meta\.content\.collections/g, JSON.stringify(options.collections ?? {}))
         .replace(/import\.meta\.content\.highlight/g, JSON.stringify(options.highlight ?? false))
         .replace(/import\.meta\.content\.toc/g, JSON.stringify(options.toc ?? {}))
