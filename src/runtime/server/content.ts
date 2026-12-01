@@ -118,7 +118,7 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
 export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
   // One shared plugin set (and therefore one SQLite database) across every
   // instance so hub FTS ranks correctly.
-  const sharedPlugins = v3ServerPlugins()
+  const sharedPlugins = import.meta.content.compatibilityVersion === 3 ? v3ServerPlugins() : []
 
   if (options.sources && Object.keys(options.sources).length > 0) {
     const instances = Object.entries(options.sources).map(([name, source]) =>

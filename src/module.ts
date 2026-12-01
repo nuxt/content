@@ -474,7 +474,7 @@ async function setupContent(contentPath: string, nuxt: Nuxt, options: ModuleOpti
   const alreadyHasV3 = Boolean(imported.content && 'query' in imported.content)
   const content = await cloneSurface(imported.content, {
     basePath: '/__NCDEV__/__nuxt_content',
-    plugins: alreadyHasV3 ? [] : v3ServerPlugins(options.compatibilityVersion === 3),
+    plugins: alreadyHasV3 || options.compatibilityVersion !== 3 ? [] : v3ServerPlugins(),
   })
 
   const sourceNames = resolveInstanceNames(content)
