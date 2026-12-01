@@ -95,22 +95,14 @@ export function setupLive(content: ContentSurface, options: LiveOptions, { cache
 }
 
 /** Return the content pinned to the commits being served. A content that isn't live, or any content in dev, is returned as is. */
-export function resolveContent<T extends ContentSurface>(content: T): Promise<T> {
-  return resolveContentFor(content)
-}
-
-/**
- * `resolveContent()` for the module's handler, where a build snapshot route only needs the commit of `source`.
- * @internal
- */
-export async function resolveContentFor<T extends ContentSurface>(content: T, source?: string): Promise<T> {
+export async function resolveContent<T extends ContentSurface>(content: T): Promise<T> {
   const state = liveState(content)
   if (!state || import.meta.dev) return content
-  return contentAt(content, state, await servedCommits(content, state, source)) as T
+  return contentAt(content, state, await servedCommits(content, state)) as T
 }
 
 /** Return the stored commits, or call the functions once they're older than `maxAge`. */
-async function servedCommits(content: ContentSurface, state: LiveState, source?: string): Promise<Commits> {
+async function servedCommits(content: ContentSurface, state: LiveState): Promise<Commits> {
   let asked: AskedCommits
   if (import.meta.prerender) {
     // Call once per build, so every snapshot is stamped from the same call.
@@ -127,7 +119,7 @@ async function servedCommits(content: ContentSurface, state: LiveState, source?:
   const { commits, failed } = asked
   const failing = new Set(failed.flatMap(({ names }) => names))
   for (const { names, error } of failed) {
-    const missing = names.filter(name => !commits[name] && (!source || name === source))
+    const missing = names.filter(name => !commits[name])
     if (missing.length) throw new Error(`[@nuxt/content] The \`live.ref\` function of \`${missing.join('`, `')}\` failed, and no commit is stored to serve instead: ${error.message}`, { cause: error })
     // Warn once per outage.
     if (names.some(name => commits[name] && !state.failing.has(name))) console.warn(`[@nuxt/content] The \`live.ref\` function of \`${names.join('`, `')}\` failed, serving \`${commits[names[0]!]}\`:`, error.message)
@@ -210,8 +202,7 @@ async function askCommits(state: LiveState, stored: StoredCommits | undefined): 
 /** Pin each source of `content` to its commit. */
 function contentAt(content: ContentSurface, state: LiveState, commits: Commits): ContentSurface {
   if (!isHub(content)) return instanceAt(content, state, commits[content.name]!)
-  // A source without a commit stays unpinned, which only happens on a build snapshot route of another source.
-  const instances = content.names.map((name: string) => commits[name] ? instanceAt(content.from(name), state, commits[name]) : content.from(name))
+  const instances = content.names.map((name: string) => instanceAt(content.from(name), state, commits[name]!))
   // Reuse the hub while no instance changed.
   if (!state.hub || instances.some((instance, index) => instance !== state.hub!.instances[index])) {
     state.hub = contentHub(instances, { basePath: content.basePath })

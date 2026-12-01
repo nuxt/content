@@ -1,4 +1,6 @@
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, it, expect } from 'vitest'
+import { buildNuxt, loadNuxt } from '@nuxt/kit'
 import { setup } from '@nuxt/test-utils/e2e'
 import { forge, json, liveFixtureDir, push, title, tmpDir, useLiveServers } from './fixtures/live-fixture'
 
@@ -56,19 +58,17 @@ describe('live content, with one function for the sources of a repository', asyn
   })
 })
 
-describe('live content, built while a `live.ref` function fails', async () => {
+describe('live content, built while a `live.ref` function fails', () => {
   buildEnv({ LIVE_DOWN: 'acme/site' })
-  await setup({ rootDir: liveFixtureDir, server: false })
-  const start = useLiveServers({ LIVE_DOWN: '' })
 
-  it('ships no snapshot for that source, which a cold start reads from the forge', { timeout: 20_000 }, async () => {
-    const server = await start()
-    expect(await title(server, '/')).toBe('Home at s1')
-    expect(await title(server, '/docs')).toBe('Docs at d1')
-    expect((await forge(server)).asked.filter(request => /^(?:tree|file) /.test(request)).sort()).toEqual([
-      'file acme/site@s1:content/about.md',
-      'file acme/site@s1:content/index.md',
-      'tree acme/site@s1',
-    ])
+  it('fails the build', { timeout: 120_000 }, async () => {
+    const buildDir = tmpDir()
+    const nuxt = await loadNuxt({ cwd: liveFixtureDir, overrides: { buildDir, nitro: { output: { dir: join(buildDir, 'output') } } } })
+    try {
+      await expect(buildNuxt(nuxt)).rejects.toThrow(/failed to prerender: `\/__nuxt_content\/manifest\.json`/)
+    }
+    finally {
+      await nuxt.close()
+    }
   })
 })

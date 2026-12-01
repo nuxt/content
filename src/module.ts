@@ -589,17 +589,6 @@ async function setupContent(contentPath: string, nuxt: Nuxt, options: ModuleOpti
           route.skip = true
         }
 
-        if (route.error) {
-          // Ship no snapshot for a live source the build couldn't read.
-          if (live) {
-            const name = route.route.match(/\/snapshot\/(.+)\.json$/)?.[1]
-            if (name) logger.warn(`Could not read \`${name}\` at the commit to serve, no snapshot is shipped for it: a cold start reads its source.`)
-            route.error = undefined
-            route.skip = true
-          }
-          return
-        }
-
         await mkdir(dir, { recursive: true })
         if (route.route === '/__nuxt_content/manifest.json') {
           await writeFile(resolve(dir, 'manifest.json'), route.contents!)
