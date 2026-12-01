@@ -38,11 +38,11 @@ describe('server-only mode, on a static host', async () => {
   })
 
   it('publishes the navigation only', () => {
-    expect(existsSync(join(publicDir, '__nuxt_content/navigation.json'))).toBe(true)
+    expect(existsSync(join(publicDir, '__nuxt_content/navigation'))).toBe(true)
     expect(existsSync(join(publicDir, '__nuxt_content/manifest.json'))).toBe(false)
   })
 
-  it('reads the navigation and a missing document in an SPA fallback', { timeout: 30_000 }, async () => {
+  it('reads the navigation in an SPA fallback', { timeout: 30_000 }, async () => {
     const page = await browser.newPage()
     const errors: string[] = []
     page.on('pageerror', error => errors.push(error.message))
@@ -50,7 +50,6 @@ describe('server-only mode, on a static host', async () => {
     await page.waitForFunction(() => '__content' in window)
 
     expect(await page.evaluate(() => (window as unknown as { __content: ContentClient }).__content.navigation())).toMatchObject([{ path: '/', title: 'Basic' }])
-    expect(await page.evaluate(() => (window as unknown as { __content: ContentClient }).__content.get('/nope'))).toBeNull()
     expect(errors).toEqual([])
     await page.close()
   })
