@@ -489,10 +489,14 @@ async function setupContent(contentPath: string, nuxt: Nuxt, options: ModuleOpti
     nuxt.hook('nitro:init', async (nitro) => {
       const dir = resolve(nuxt.options.buildDir, 'content/prerender')
       nitro.options.serverAssets.push({ baseName: 'content', dir })
+      // SPA fallbacks (`404.html`) have no payload or API on static hosts.
+      if (options.mode === 'server-only' && nitro.options.static) {
+        nitro.options.prerender.routes.push('/__nuxt_content/navigation.json')
+      }
       nitro.hooks.hook('prerender:generate', async (route) => {
         if (!route.route.startsWith('/__nuxt_content')) return
-        // Server-only mode keeps them private.
-        if (options.mode === 'server-only') {
+        // Server-only mode keeps them private, except navigation, which pages already render.
+        if (options.mode === 'server-only' && route.route !== '/__nuxt_content/navigation.json') {
           route.skip = true
         }
 
