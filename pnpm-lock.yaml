@@ -199,7 +199,7 @@ overrides:
   basic-ftp@<=6.2.3: ^6.2.4
   minimatch@>=7.0.0 <11: 11.0.8
   eslint-plugin-import-x@<4.18.1: ^4.18.1
-  node-forge@<=1.4.2: ^1.4.3
+  node-forge@<=1.4.2: ^1.4.4
 
 importers:
 
@@ -21040,7 +21040,7 @@ snapshots:
       cac: 6.7.14
       defu: 6.1.7
       empathic: 2.1.0
-      hookable: 6.0.1
+      hookable: 6.1.2
       import-without-cache: 0.2.5
       obug: 2.2.1
       picomatch: 4.0.7
