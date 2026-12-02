@@ -1,10 +1,10 @@
-import { readonly, shallowRef, toValue, unref, watch, type MaybeRef, type MaybeRefOrGetter, type Ref } from 'vue'
+import { getCurrentScope, onScopeDispose, readonly, shallowRef, toValue, unref, watch, type MaybeRef, type MaybeRefOrGetter, type Ref } from 'vue'
 import type { SearchOptions, SearchResult } from 'comark-content'
 import { createContentClient, type ContentClient, type ContentFetch } from 'comark-content/client'
 import searchClient from 'comark-content/plugins/sqlite-full-text-search/client'
 import { connectContentWorker, type ContentWorker } from 'comark-content/worker'
-import { HMR_REMOVE_EVENT, HMR_UPDATE_EVENT } from '../utils/hmr'
-import type { NuxtContentWorkerBasePaths } from './worker'
+import { HMR_REMOVE_EVENT, HMR_UPDATE_EVENT } from '../../utils/hmr'
+import type { NuxtContentWorkerBasePaths } from '.'
 
 /** Matches the `searchStatus` prop of Nuxt UI's `<UContentSearch>`. */
 export type NuxtContentWorkerStatus = 'idle' | 'loading' | 'ready' | 'error'
@@ -22,7 +22,9 @@ export interface UseNuxtContentWorkerOptions {
   instances?: MaybeRefOrGetter<string[] | undefined>
   /**
    * Where the worker loads `snapshot/<name>.json` from, such as `/api/content/blob/<sha>`, or a function of the instance name.
-   * Changing it starts a new worker. An instance without a path loads its prerendered snapshot.
+   * An instance the function gives no path loads its prerendered snapshot.
+   * The page has one worker: it loads from the paths of the last call that set them, and a call without `basePath` reads from it too.
+   * Changing the paths, or two calls with different ones, starts a new worker.
    */
   basePath?: MaybeRef<string | undefined> | ((instance: string) => string | undefined)
 }
@@ -46,6 +48,8 @@ let worker: ContentWorker | undefined
 /** Where the worker loads each instance from. */
 let basePaths: NuxtContentWorkerBasePaths = {}
 let hmr = false
+/** Called with the next status when the worker is dropped, so no composable keeps reporting `ready` for it. */
+const onDrop = new Set<(status: 'idle' | 'error') => void>()
 
 // The worker answers `handler()` requests, so the client is the one `server-only.ts` uses over HTTP.
 const clientOptions = {
@@ -72,6 +76,7 @@ function start() {
     connection.terminate()
     worker = undefined
     warmed.clear()
+    for (const notify of onDrop) notify('error')
   }
   instance.addEventListener('error', reset)
   instance.addEventListener('messageerror', reset)
@@ -92,6 +97,7 @@ function useBasePaths(paths: NuxtContentWorkerBasePaths) {
   worker = undefined
   warmed.clear()
   basePaths = paths
+  for (const notify of onDrop) notify('idle')
 }
 
 function warmOne(name: string) {
@@ -145,6 +151,15 @@ export function useNuxtContentWorker(options: UseNuxtContentWorkerOptions = {}):
 
   if (import.meta.client) {
     watch([names, paths], () => started && warmup().catch(() => {}))
+    // The next read warms the new worker up, and `status` turns `ready` again once it has.
+    const dropped = (next: 'idle' | 'error') => {
+      if (status.value !== 'ready' && status.value !== 'loading') return
+      // A pending load belongs to the dropped worker, so it no longer sets `status`.
+      current = undefined
+      status.value = next
+    }
+    onDrop.add(dropped)
+    if (getCurrentScope()) onScopeDispose(() => onDrop.delete(dropped))
   }
 
   function ready() {

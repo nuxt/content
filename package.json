@@ -25,7 +25,7 @@
     "./v3": "./dist/runtime/v3/index.js",
     "./v3/server": "./dist/runtime/v3/composables.server.js",
     "./app": "./dist/runtime/client-content/app.js",
-    "./worker": "./dist/runtime/client-content/worker.js",
+    "./worker": "./dist/runtime/client-content/worker/index.js",
     "./utils": "./dist/runtime/utils/index.js",
     "./server": "./dist/runtime/server/content.js"
   },
@@ -58,7 +58,7 @@
     "@nuxt/kit": "^4.7.0",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "comark": "https://pkg.pr.new/comark@ff4661d",
-    "comark-content": "https://pkg.pr.new/comark-content@ec7a084",
+    "comark-content": "^0.6.4",
     "defu": "^6.1.7",
     "forges": "^0.3.2",
     "jiti": "^2.7.0"

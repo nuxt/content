@@ -24,8 +24,8 @@ describe('search in a web worker, on a static host', async () => {
   beforeAll(async () => {
     publicDir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'public')
     server = serveStatic(publicDir)
-    await new Promise<void>(resolve => server.listen(0, resolve))
-    url = `http://localhost:${(server.address() as { port: number }).port}`
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    url = `http://127.0.0.1:${(server.address() as { port: number }).port}`
     browser = await chromium.launch()
   })
 
@@ -42,12 +42,12 @@ describe('search in a web worker, on a static host', async () => {
 
   // sqlite-wasm references its own worker API and OPFS helper, which an in-memory database never loads.
   it('drops sqlite-wasm\'s unused files from the content worker only', () => {
-    const dir = join(publicDir, '_nuxt')
+    const dir = join(publicDir, '_nuxt/workers')
     const files = readdirSync(dir)
     const chunk = (prefix: string) => readFileSync(join(dir, files.find(file => file.startsWith(prefix))!), 'utf8')
     const emitted = /sqlite3-(?:worker1|opfs-async-proxy)-[\w-]+\.m?js/
-    expect(chunk('content-worker-')).not.toMatch(emitted)
-    expect(chunk('other.worker-')).toMatch(emitted)
+    expect(chunk('search-content-worker-')).not.toMatch(emitted)
+    expect(chunk('search-other.worker-')).toMatch(emitted)
   })
 
   it('doesn\'t preload the worker with the page', () => {
@@ -111,7 +111,7 @@ describe('search in a web worker, on a static host', async () => {
 
     // Nor in the scripts the page itself runs: only the worker's own script has it.
     // Nuxt preloads the app's other worker like any chunk; it's not the content worker.
-    const scripts = mainResources.filter(name => name.endsWith('.js') && name !== worker!.url() && !name.includes('/other.worker-'))
+    const scripts = mainResources.filter(name => name.endsWith('.js') && name !== worker!.url() && !name.includes('/search-other.worker-'))
     expect(scripts.length).toBeGreaterThan(0)
     const withSqlite = []
     for (const script of scripts) {
@@ -146,10 +146,52 @@ describe('search in a web worker, on a static host', async () => {
     await page.close()
   })
 
+  it('stops reporting `ready` when another `basePath` replaces the worker, and warms the new one on the next read', { timeout: 60_000 }, async () => {
+    const page = await browser.newPage()
+    await page.goto(url)
+    await page.locator('#status', { hasText: 'ready' }).waitFor({ timeout: 30_000 })
+
+    await page.evaluate(() => (window as unknown as { __other: { warmup: () => Promise<void> } }).__other.warmup())
+    await page.locator('#status', { hasText: 'idle' }).waitFor()
+
+    const search = () => page.evaluate(() => (window as unknown as { __worker: { search: (q: string) => Promise<SearchResult[]> } }).__worker.search('wombat').then(results => results.map(result => result.id).sort()))
+    expect(await search()).toEqual(['/docs/en/install#configure-the-worker', '/docs/fr/install#configurer-le-worker'])
+    await page.locator('#status', { hasText: 'ready' }).waitFor()
+
+    // A load still pending on the replaced worker doesn't turn `ready` either.
+    await page.evaluate(() => {
+      const { __worker, __other } = window as unknown as { __worker: { warmup: () => Promise<void> }, __other: { warmup: () => Promise<void> } }
+      __worker.warmup()
+      __other.warmup()
+    })
+    await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 100)))
+    await expect(page.locator('#status').textContent()).resolves.toContain('idle')
+    expect(await search()).toEqual(['/docs/en/install#configure-the-worker', '/docs/fr/install#configurer-le-worker'])
+    await page.locator('#status', { hasText: 'ready' }).waitFor()
+    await page.close()
+  })
+
+  it('stops reporting `ready` when the worker fails, and recovers on the next read', { timeout: 60_000 }, async () => {
+    const page = await browser.newPage()
+    await page.goto(url)
+    await page.locator('#status', { hasText: 'ready' }).waitFor({ timeout: 30_000 })
+
+    // An uncaught error in the worker fires `error` on its `Worker`.
+    await page.workers()[0]!.evaluate(() => setTimeout(() => {
+      throw new Error('boom')
+    }))
+    await page.locator('#status', { hasText: 'error' }).waitFor()
+
+    const ids = await page.evaluate(() => (window as unknown as { __worker: { search: (q: string) => Promise<SearchResult[]> } }).__worker.search('wombat').then(results => results.map(result => result.id).sort()))
+    expect(ids).toEqual(['/docs/en/install#configure-the-worker', '/docs/fr/install#configurer-le-worker'])
+    await page.locator('#status', { hasText: 'ready' }).waitFor()
+    await page.close()
+  })
+
   it('starts a new worker after the previous one failed', { timeout: 60_000 }, async () => {
     const page = await browser.newPage()
     // The worker script fails to load once, as on a flaky network.
-    await page.route('**/_nuxt/content-worker-*.js', route => route.abort(), { times: 1 })
+    await page.route('**/_nuxt/workers/search-content-worker-*.js', route => route.abort(), { times: 1 })
     await page.goto(url)
     await page.locator('#status', { hasText: 'error' }).waitFor({ timeout: 30_000 })
 

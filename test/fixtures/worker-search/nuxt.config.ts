@@ -19,4 +19,8 @@ export default defineNuxtConfig({
     prerender: { routes: ['/commits/b/snapshot/docs.json'] },
     imports: { exclude: [/\/src\/runtime\//] },
   },
+  vite: {
+    // A renamed worker chunk must still stay out of the page's preloads.
+    worker: { rolldownOptions: { output: { entryFileNames: '_nuxt/workers/search-[name]-[hash].js' } } },
+  },
 })

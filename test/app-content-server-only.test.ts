@@ -26,8 +26,8 @@ describe('app/content.ts in server-only mode, on a static host', async () => {
   beforeAll(async () => {
     publicDir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'public')
     server = serveStatic(publicDir)
-    await new Promise<void>(resolve => server.listen(0, resolve))
-    url = `http://localhost:${(server.address() as { port: number }).port}`
+    await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+    url = `http://127.0.0.1:${(server.address() as { port: number }).port}`
     browser = await chromium.launch()
   })
 

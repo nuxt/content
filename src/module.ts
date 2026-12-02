@@ -57,16 +57,18 @@ export default defineNuxtModule<ModuleOptions>({
         ? resolve('./runtime/server/internal/content-config')
         : resolve('./runtime/server/internal/fallback-content')
     // `app/content.ts` configures the browser instance, as `server/content.ts` does the server one.
-    let appContentPath = resolveLayerAppFile(nuxt, 'content.ts')?.slice(0, -'.ts'.length)
+    let appContentPath = resolveLayerAppFile(nuxt, 'content.ts')
     // `app/content.worker.ts` runs instances in a web worker.
-    let workerPath = resolveLayerAppFile(nuxt, 'content.worker.ts')
+    let workerContentPath = resolveLayerAppFile(nuxt, 'content.worker.ts')
     // Both are new in v4: the v3 compat layer has its own browser search.
-    if (options.compatibilityVersion !== 4 && (appContentPath || workerPath)) {
-      for (const file of [appContentPath && 'app/content.ts', workerPath && 'app/content.worker.ts'].filter(Boolean)) {
+    if (options.compatibilityVersion !== 4 && (appContentPath || workerContentPath)) {
+      for (const file of [appContentPath && 'app/content.ts', workerContentPath && 'app/content.worker.ts'].filter(Boolean)) {
         logger.warn(`\`${file}\` is only used with \`compatibilityVersion: 4\`, ignoring it.`)
       }
-      appContentPath = workerPath = undefined
+      appContentPath = workerContentPath = undefined
     }
+    // Both load the manifest and snapshots in the browser, so server-only mode publishes them.
+    const publicSnapshots = !!(appContentPath || workerContentPath)
 
     /**
      * Build config
@@ -96,7 +98,7 @@ export default defineNuxtModule<ModuleOptions>({
       }),
     })
     nuxt.options.alias['@nuxt/content/app'] = resolve('./runtime/client-content/app')
-    nuxt.options.alias['@nuxt/content/worker'] = resolve('./runtime/client-content/worker')
+    nuxt.options.alias['@nuxt/content/worker'] = resolve('./runtime/client-content/worker/index')
 
     nuxt.options.nitro.replace = defu(nuxt.options.nitro.replace, {
       'import.meta.rootDir': JSON.stringify(nuxt.options.rootDir),
@@ -122,7 +124,7 @@ export default defineNuxtModule<ModuleOptions>({
     /**
      * Server
      */
-    const { content, live } = await setupContent(serverContentPath, nuxt, options, contentCollections, highlight, toc, anchorLinks, !!(appContentPath || workerPath))
+    const { content, live } = await setupContent(serverContentPath, nuxt, options, contentCollections, highlight, toc, anchorLinks, publicSnapshots)
     // Hybrid mode and `app/content.ts` read the build snapshot, which a live server moves past.
     if (live && (options.mode === 'hybrid' || appContentPath)) {
       throw new Error(options.mode === 'hybrid'
@@ -140,7 +142,7 @@ export default defineNuxtModule<ModuleOptions>({
     /**
      * Browser
      */
-    if (appContentPath || workerPath) {
+    if (appContentPath) {
       // `createNuxtContent()` is synchronous, so it can't fetch the manifest to know the instances.
       nuxt.options.vite.define = defu(nuxt.options.vite.define, {
         'import.meta.content.sources': JSON.stringify(content ? resolveInstanceNames(content) : []),
@@ -150,8 +152,12 @@ export default defineNuxtModule<ModuleOptions>({
     addImports({ name: 'content', from: clientContentPath })
     // A dynamic import deadlocks the client's top-level `await` on Nuxt 4.7; the stub keeps sqlite out of v4 bundles.
     nuxt.options.alias['#content-wasm-plugins'] = resolve(`./runtime/v3/content-plugins.${options.compatibilityVersion === 3 ? 'wasm' : 'stub'}`)
-    if (workerPath) {
-      await setupWorker(workerPath, content ? resolveInstanceNames(content) : [], nuxt)
+
+    /**
+     * Browser worker
+     */
+    if (workerContentPath) {
+      await setupWorker(workerContentPath, content ? resolveInstanceNames(content) : [], nuxt)
     }
 
     /**
@@ -250,32 +256,38 @@ export default defineNuxtModule<ModuleOptions>({
  * Bundle `app/content.worker.ts` into a web worker, which Vite builds from a generated entry as its own chunk.
  * Only the worker imports the file, so its plugins never reach the app's bundle.
  */
-async function setupWorker(workerPath: string, names: string[], nuxt: Nuxt) {
+async function setupWorker(workerContentPath: string, names: string[], nuxt: Nuxt) {
   const { resolve } = createResolver(import.meta.url)
-  const runtime = await resolvePath(resolve('./runtime/client-content/worker'))
+  const runtime = await resolvePath(resolve('./runtime/client-content/worker/index'))
   // Written to disk: Vite bundles workers without Nuxt's plugins, which serve the other templates from memory.
   const entry = addTemplate({
     // Names the worker's chunk, `content-worker-<hash>.js`.
     filename: 'content/content-worker.mjs',
     write: true,
     getContents: () => [
-      `import definition from ${JSON.stringify(workerPath)}`,
+      `import definition from ${JSON.stringify(workerContentPath)}`,
       `import { startNuxtContentWorker } from ${JSON.stringify(runtime)}`,
       // The `app.baseURL` of the build: a base set at runtime with `NUXT_APP_BASE_URL` isn't supported.
       `startNuxtContentWorker(definition, ${JSON.stringify(names)}, ${JSON.stringify(nuxt.options.app.baseURL)})`,
     ].join('\n') + '\n',
   })
   nuxt.options.alias['@nuxt/content/worker-entry'] = entry.dst
+  // `useNuxtContentWorker()` defaults to every instance, without fetching the manifest.
+  nuxt.options.vite.define = defu(nuxt.options.vite.define, { 'import.meta.content.sources': JSON.stringify(names) })
+  // Written by the worker bundle, which Vite builds before the app's manifest.
+  const workerFiles = new Set<string>()
   // Vite lists the worker as an asset of the app's entry, which Nuxt would preload on every page.
   nuxt.hook('build:manifest', (manifest) => {
+    const assetsDir = nuxt.options.app.buildAssetsDir.replace(/^\/+|\/+$/g, '')
     for (const chunk of Object.values(manifest)) {
-      if (/^(?:.*\/)?content-worker-[\w-]+\.js$/.test(chunk.file)) {
+      // Matched by file: the manifest entry of a worker has no `name` or `src`, and its `file` is relative to `buildAssetsDir`.
+      if (workerFiles.has(assetsDir ? `${assetsDir}/${chunk.file}` : chunk.file)) {
         chunk.preload = false
         chunk.prefetch = false
       }
     }
   })
-  addImports({ name: 'useNuxtContentWorker', from: resolve('./runtime/client-content/worker-client') })
+  addImports({ name: 'useNuxtContentWorker', from: resolve('./runtime/client-content/worker/client') })
 
   nuxt.options.vite.optimizeDeps = defu(nuxt.options.vite.optimizeDeps, {
     // Pre-bundled, it can't find its `sqlite3.wasm` next to it.
@@ -285,28 +297,34 @@ async function setupWorker(workerPath: string, names: string[], nuxt: Nuxt) {
   nuxt.options.vite.worker = {
     ...nuxt.options.vite.worker,
     // Vite flattens nested and pending plugin lists, so the app's are kept as one entry.
-    plugins: () => [workerPlugins?.(), sqliteWorkerFilesPlugin(entry.dst)],
+    plugins: () => [workerPlugins?.(), contentWorkerPlugin(entry.dst, workerFiles)],
   }
 }
 
 /**
+ * Records the content worker's output file, and drops sqlite-wasm's unused files from it.
  * sqlite-wasm references its Worker1 API and OPFS helper with `new URL(…, import.meta.url)`, so Vite emits both.
  * An in-memory database loads neither, so they throw instead; sqlite-wasm catches the failed OPFS install.
  * TODO: use the plugin from comark-content once it ships there.
  */
-function sqliteWorkerFilesPlugin(entry: string) {
-  const files = /new URL\("(sqlite3-worker1\.mjs|sqlite3-opfs-async-proxy\.js)", import\.meta\.url\)/
+function contentWorkerPlugin(entry: string, files: Set<string>) {
+  const sqliteFiles = /new URL\("(sqlite3-worker1\.mjs|sqlite3-opfs-async-proxy\.js)", import\.meta\.url\)/
   // Vite creates the worker plugins for each worker bundle: only the content worker's rewrites, the app's other workers keep both files.
   let active = false
   return {
-    name: 'nuxt-content:sqlite-worker-files',
+    name: 'nuxt-content:worker',
     enforce: 'pre' as const,
     buildStart(options: { input: string[] | Record<string, string> }) {
       active = Object.values(options.input).includes(entry)
     },
+    generateBundle(_: unknown, bundle: Record<string, { type: string, isEntry?: boolean, fileName: string }>) {
+      for (const chunk of Object.values(bundle)) {
+        if (active && chunk.type === 'chunk' && chunk.isEntry) files.add(chunk.fileName)
+      }
+    },
     transform: {
-      filter: { id: /[\\/]@sqlite\.org[\\/]sqlite-wasm[\\/]/, code: files },
-      handler: (code: string) => active ? code.replace(new RegExp(files, 'g'), (_, file: string) => `(() => { throw new Error(${JSON.stringify(`\`${file}\` isn't bundled with the Nuxt Content worker.`)}) })()`) : undefined,
+      filter: { id: /[\\/]@sqlite\.org[\\/]sqlite-wasm[\\/]/, code: sqliteFiles },
+      handler: (code: string) => active ? code.replace(new RegExp(sqliteFiles, 'g'), (_, file: string) => `(() => { throw new Error(${JSON.stringify(`\`${file}\` isn't bundled with the Nuxt Content worker.`)}) })()`) : undefined,
     },
   }
 }
