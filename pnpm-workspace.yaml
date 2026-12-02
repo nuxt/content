@@ -1,6 +1,7 @@
 packages:
   - ./
   - playground
+  - docs
   - examples/*
 
 overrides:
@@ -10,6 +11,9 @@ overrides:
   # postcss-merge-rules@9.1 uses `sameContainer`, added in cssnano-utils@8.2.0, but declares ^8.1.0
   "postcss-merge-rules@9>cssnano-utils": ^8.2.0
   comark: "https://pkg.pr.new/comark@ff4661d"
+  "@comark/vue": "https://pkg.pr.new/@comark/vue@ff4661d"
+  # Pulled in by Docus; 0.8.3 rejects Content v4 (benjamincanac/nuxt-agent-discovery#61)
+  nuxt-agent-discovery: "https://pkg.pr.new/benjamincanac/nuxt-agent-discovery@584d145"
 
 # The `comark` override above is a URL, which pnpm blocks below the top level. Remove both once comark is released.
 blockExoticSubdeps: false
