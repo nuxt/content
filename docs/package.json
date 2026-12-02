@@ -7,7 +7,7 @@
     "build": "nuxt build"
   },
   "dependencies": {
-    "docus": "https://pkg.pr.new/docus@1499",
+    "docus": "https://pkg.pr.new/docus@b3a760a",
     "nuxt": "^4.7.0"
   }
 }

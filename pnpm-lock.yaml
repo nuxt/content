@@ -266,8 +266,8 @@ importers:
   docs:
     dependencies:
       docus:
-        specifier: https://pkg.pr.new/docus@1499
-        version: https://pkg.pr.new/docus@1499(1f986115394af6ef5b508dcf63581352)
+        specifier: https://pkg.pr.new/docus@b3a760a
+        version: https://pkg.pr.new/docus@b3a760a(1f986115394af6ef5b508dcf63581352)
       nuxt:
         specifier: ^4.7.0
         version: 4.7.0(e5bb7a19f01e2b15299b370d617f95d9)
@@ -4764,8 +4764,8 @@ packages:
   devlop@1.1.0:
     resolution: {integrity: sha512-RWmIqhcFf1lRYBvNmr7qTNuyCt/7/ns2jbpp1+PalgE/rDQcBT0fioSMUpJ93irlUhC5hrg4cYqe6U+0ImW0rA==}
 
-  docus@https://pkg.pr.new/docus@1499:
-    resolution: {integrity: sha512-1ROTTN//rCUx+tD+uEa3Bq45p8fzwDv/YWV+/1SuRddcQubovXNkVL3Cc5zcRL9qk3VTuUM56NMr8moMAIHFUQ==, tarball: https://pkg.pr.new/docus@1499}
+  docus@https://pkg.pr.new/docus@b3a760a:
+    resolution: {integrity: sha512-1ROTTN//rCUx+tD+uEa3Bq45p8fzwDv/YWV+/1SuRddcQubovXNkVL3Cc5zcRL9qk3VTuUM56NMr8moMAIHFUQ==, tarball: https://pkg.pr.new/docus@b3a760a}
     version: 5.15.1
     peerDependencies:
       nuxt: 4.x
@@ -13120,7 +13120,7 @@ snapshots:
     dependencies:
       dequal: 2.0.3
 
-  docus@https://pkg.pr.new/docus@1499(1f986115394af6ef5b508dcf63581352):
+  docus@https://pkg.pr.new/docus@b3a760a(1f986115394af6ef5b508dcf63581352):
     dependencies:
       '@ai-sdk/gateway': 4.0.159(zod@4.6.7)
       '@ai-sdk/mcp': 2.0.107(zod@4.6.7)
