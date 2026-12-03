@@ -121,7 +121,7 @@ export default defineNuxtModule<ModuleOptions>({
     })
     // Bundled so it shares the app's Vue on the server: left external (pnpm), it loads its own and can't see app components.
     nuxt.options.build.transpile.push('@comark/vue')
-    setupComponents(nuxt, resolve('./runtime/app/components/ContentDocument'), readContent)
+    setupComponents(nuxt, { document: resolve('./runtime/app/components/ContentDocument'), binding: resolve('./runtime/app/components/Binding') }, readContent)
 
     /**
      * Dev, types and media

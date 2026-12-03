@@ -36,9 +36,11 @@ interface Candidate {
   lazy: boolean
 }
 
-/** Register `<ContentDocument>`, `<Markdown>` and the `#content/components` map the former renders tags with. */
-export function setupComponents(nuxt: Nuxt, documentPath: string, readContent: ContentReader | undefined) {
-  addComponent({ name: 'ContentDocument', filePath: documentPath })
+/** Register `<ContentDocument>`, `<Binding>`, `<Markdown>` and the `#content/components` map `<ContentDocument>` renders tags with. */
+export function setupComponents(nuxt: Nuxt, paths: { document: string, binding: string }, readContent: ContentReader | undefined) {
+  addComponent({ name: 'ContentDocument', filePath: paths.document })
+  // Priority -1 lets an app's own `Binding` or `ProseBinding` win.
+  addComponent({ name: 'Binding', filePath: paths.binding, priority: -1 })
   // `@comark/vue` only has a named export; `addComponent` would otherwise import `default`.
   addComponent({
     name: 'Markdown',

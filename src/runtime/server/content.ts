@@ -5,6 +5,9 @@ import toc from 'comark/plugins/toc'
 import titleDescription from 'comark/plugins/title-description'
 import headingLinks from 'comark/plugins/heading-links'
 import externalLinks from 'comark/plugins/external-links'
+import footnotes from 'comark/plugins/footnotes'
+import emoji from 'comark/plugins/emoji'
+import binding from 'comark/plugins/binding'
 import { highlight } from '#content/highlight'
 import { CONTENT_BASE_PATH } from '../shared/constants'
 import type { ContentSurface } from '../shared/instances'
@@ -77,9 +80,9 @@ function createInstance(name: string, source: ContentSource, options: NuxtConten
 /**
  * Append the default Comark plugins (`toc`, configured through
  * `content.build.markdown.toc`, `title-description`, `heading-links`, configured through
- * `content.renderer.anchorLinks`, and `external-links`) and the Shiki plugin configured
- * through `content.build.markdown.highlight`. A plugin the user already
- * registered under the same name is kept instead.
+ * `content.renderer.anchorLinks`, `external-links`, `footnotes`, `emoji` and `binding`)
+ * and the Shiki plugin configured through `content.build.markdown.highlight`. A plugin
+ * the user already registered under the same name is kept instead.
  */
 function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOptions['markdown'] {
   const userPlugins = markdown?.plugins ?? []
@@ -91,6 +94,10 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
     titleDescription(),
     anchorLinks.length ? headingLinks({ tags: anchorLinks }) : undefined,
     externalLinks(),
+    // After `toc` and `heading-links`, so the `Footnotes` heading it appends isn't in the TOC.
+    footnotes(),
+    emoji(),
+    binding(),
     highlight,
   ].filter((plugin): plugin is ComarkPlugin => !!plugin && !userNames.has(plugin.name))
   return { ...markdown, plugins: [...userPlugins, ...defaults] }
