@@ -66,8 +66,7 @@ export default defineNuxtModule<ModuleOptions>({
     const alias = {
       // Point the entries' imports at the runtime: the package exports target `dist/runtime/*.js`, which a stubbed build doesn't emit.
       '@nuxt/content/server': resolve('./runtime/server/content'),
-      // The content plugins the module adds to every server instance: the v3 layer's, or none.
-      '#content/server-plugins': resolve(v3 ? './runtime/v3' : './runtime', 'server/content-plugins'),
+      ...v3?.alias,
     }
 
     nuxt.options.nitro.replace = defu(nuxt.options.nitro.replace, Object.fromEntries(Object.entries(defines).map(([key, value]) => [key, JSON.stringify(value)])))

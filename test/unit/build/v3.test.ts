@@ -23,7 +23,7 @@ describe('resolveContentConfigs', () => {
 describe('setupV3', () => {
   it('builds the server entry from the `content.config.ts` files', async () => {
     const { nuxt } = await createProject(['content.config.ts'])
-    expect(setupV3(nuxt, resolve, {}).serverEntry).toBe('/module/runtime/v3/server/entry')
+    expect(setupV3(nuxt, resolve, {}).serverEntry).toBe('/module/runtime/v3/server/entries/config')
   })
 
   it('leaves the server entry to a layer\'s `server/content.ts` over the project\'s `content.config.ts`', async () => {
@@ -31,8 +31,13 @@ describe('setupV3', () => {
     expect(setupV3(nuxt, resolve, { serverEntry: join(rootDir, 'layer/server/content') }).serverEntry).toBeUndefined()
   })
 
-  it('leaves the server entry to the default without a `content.config.ts`', async () => {
+  it('reads the `content/` directory without a `content.config.ts`', async () => {
     const { nuxt } = await createProject([])
-    expect(setupV3(nuxt, resolve, {}).serverEntry).toBeUndefined()
+    expect(setupV3(nuxt, resolve, {}).serverEntry).toBe('/module/runtime/v3/server/entries/default')
+  })
+
+  it('points `@nuxt/content/server` at the `createNuxtContent()` that adds the v3 plugins', async () => {
+    const { nuxt } = await createProject([])
+    expect(setupV3(nuxt, resolve, {}).alias).toEqual({ '@nuxt/content/server': '/module/runtime/v3/server/content' })
   })
 })

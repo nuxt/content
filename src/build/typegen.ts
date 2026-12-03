@@ -87,10 +87,6 @@ function aliasTypesTemplate() {
 declare module '#content/storage' {
   export function useStorage(base: string): { getItem: (key: string) => Promise<unknown> }
 }
-
-declare module '#content/server-plugins' {
-  export function serverPlugins(): import('comark-content').ContentPlugin<any>[]
-}
 `
 }
 

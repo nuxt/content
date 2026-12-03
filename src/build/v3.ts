@@ -46,10 +46,12 @@ export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { ser
   addServerImports(COMPOSABLES.map(name => ({ name, from: resolve('./runtime/v3/server/composables') })))
 
   return {
-    /** The server `content` built from the `content.config.ts` files, when there are any to read. */
-    serverEntry: configPaths.length ? resolve('./runtime/v3/server/entry') : undefined,
+    /** The server `content` of a project without a `server/content.ts`: its `content.config.ts` collections, or the `content/` directory. */
+    serverEntry: project.serverEntry ? undefined : resolve(`./runtime/v3/server/entries/${configPaths.length ? 'config' : 'default'}`),
     /** The app `content`: as in v3, the browser queries its own instances. */
     appEntry: resolve('./runtime/v3/app/entry'),
+    /** The `createNuxtContent()` a `server/content.ts` imports, with the v3 plugins. */
+    alias: { '@nuxt/content/server': resolve('./runtime/v3/server/content') },
     /** `import.meta.*` values the v3 server entry reads. */
     defines: { 'import.meta.content.collections': collections },
     /** The v3 plugins for the module's own instance, unless `createNuxtContent()` already installed them with a shared database. */

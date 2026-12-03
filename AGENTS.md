@@ -18,7 +18,7 @@
 
 - Code that calls `@nuxt/kit`: `src/build/<concern>.ts`, exporting a `setup<Concern>(nuxt, …)` function.
 - A Nitro route or middleware: `src/runtime/server/handlers/`. A Nitro plugin: `src/runtime/server/plugins/`.
-- The `content` a project gets without its own entry file: `src/runtime/server/entries/default.ts` for the server and `src/runtime/app/entries/default.ts` for the app. With `compatibilityVersion: 3`, the app gets `src/runtime/v3/app/entry.ts`, and a project with a `content.config.ts` gets `src/runtime/v3/server/entry.ts`.
+- The `content` a project gets without its own entry file: `src/runtime/server/entries/default.ts` for the server and `src/runtime/app/entries/default.ts` for the app. With `compatibilityVersion: 3`, the app gets `src/runtime/v3/app/entry.ts` and the server one of `src/runtime/v3/server/entries/`.
 - A v3 behavior: `src/runtime/v3`, plugged in through a virtual module or an option of a `setup*` function. Don't branch on `compatibilityVersion` outside `src/module.ts`.
 
 ## Tests
@@ -30,6 +30,7 @@
 
 - Resolve a runtime file with the `resolve` of `src/module.ts` and pass the path down. A resolver created in `src/build` points at `src/build` in a stubbed build and at `dist` in a real one.
 - A value the server files read as `import.meta.*` goes in `defines` in `src/module.ts`, and an alias they import goes in `alias`. Both are applied to Nitro and to the module process, which imports the server entry through jiti.
-- Virtual modules are named `#content/<name>`. `#content/server-plugins` resolves to `src/runtime/server/content-plugins.ts`, or to `src/runtime/v3/server/content-plugins.ts` with `compatibilityVersion: 3`.
+- Virtual modules are named `#content/<name>`.
+- v3 extends v4 by calling it. With `compatibilityVersion: 3`, `@nuxt/content/server` resolves to `src/runtime/v3/server/content.ts`, whose `createNuxtContent()` calls the v4 one with the v3 plugins added.
 - There is no `mode` option. The app reads through the server unless the project has an `app/content.ts`, and the snapshots are public only when the browser loads them: see `setupSnapshots()` in `src/module.ts`.
 - Public entries are the `exports` of `package.json`. Update them when you move the file they point to.
