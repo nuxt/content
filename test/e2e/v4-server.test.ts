@@ -41,6 +41,14 @@ describe('`compatibilityVersion: 4` on the server, built', async () => {
     expect(existsSync(join(nuxt!.options.buildDir, 'content/prerender/default/snapshot.json'))).toBe(true)
     expect(existsSync(join(nuxt!.options.nitro.output!.dir!, 'public/__nuxt_content'))).toBe(false)
   })
+
+  it('publishes a prerendered route whose path only starts like the content API\'s', () => {
+    expect(existsSync(join(useTestContext().nuxt!.options.nitro.output!.dir!, 'public/__nuxt_content-guide.txt'))).toBe(true)
+  })
+
+  it('types no v3 collections on `import.meta.content`', () => {
+    expect(readFileSync(join(useTestContext().nuxt!.options.buildDir, 'content/import-meta.d.ts'), 'utf8')).not.toContain('collections')
+  })
 })
 
 describe('`compatibilityVersion: 4` on the server, in dev', async () => {

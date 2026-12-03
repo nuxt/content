@@ -15,12 +15,14 @@ export interface TypegenOptions {
   declaredSchema?: (name: string) => JsonSchema | undefined
   /** Wraps the hooks of every instance, to adjust the generated field types. */
   hooks?: (hooks: AnyComarkContent['hooks']) => AnyComarkContent['hooks']
+  /** Members added to the type of `import.meta.content`, for values only this build defines. */
+  contentMeta?: string
 }
 
 /** Register the module's type templates and the `ContentRegistry` augmentation generated from `content`. */
 export function setupTypes(nuxt: Nuxt, content: ContentSurface, options: TypegenOptions) {
   const include = [
-    addTypeTemplate({ filename: 'content/import-meta.d.ts', getContents: importMetaTypesTemplate }).dst,
+    addTypeTemplate({ filename: 'content/import-meta.d.ts', getContents: () => importMetaTypesTemplate(options.contentMeta) }).dst,
     addTypeTemplate({ filename: 'content/highlight.d.ts', getContents: highlightTypesTemplate }).dst,
     addTypeTemplate({ filename: 'content/aliases.d.ts', getContents: aliasTypesTemplate }).dst,
   ]
@@ -92,7 +94,7 @@ declare module '#content/server-plugins' {
 `
 }
 
-function importMetaTypesTemplate() {
+function importMetaTypesTemplate(contentMeta = '') {
   return `declare global {
 interface ImportMeta {
 /** Nuxt project root directory. Use this to resolve paths relative to the project root in your content configuration. */
@@ -102,9 +104,7 @@ readonly content: {
 readonly compatibilityVersion: 3 | 4
 /** Names of the content instances, defined for \`app/content.ts\` in the app build. */
 readonly sources: string[]
-/** Collections resolved at build time from the v3 \`content.config.ts\` of every layer. */
-readonly collections: import('@nuxt/content/v3').ResolvedContentCollections
-/** Resolved \`content.build.markdown.highlight\` options, \`false\` when highlighting is disabled. */
+${contentMeta}/** Resolved \`content.build.markdown.highlight\` options, \`false\` when highlighting is disabled. */
 readonly highlight: false | { themes: { light?: string, dark?: string }, langs: string[] }
 /** Resolved \`content.build.markdown.toc\` options. */
 readonly toc: { depth: number, searchDepth: number }

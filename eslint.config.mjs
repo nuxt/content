@@ -8,7 +8,7 @@ const layers = {
   runtime: { regex: 'runtime/(app|server|utils)/', message: 'Build-time code only imports `src/runtime/shared`, and resolves other runtime files by path.' },
   app: { regex: '^(\\.\\./)+app/', message: 'Server files can\'t import app files: share code through `shared`.' },
   server: { regex: '^(\\.\\./)+server/|^#content/server', message: 'App files can\'t import server files: share code through `shared`.' },
-  framework: { regex: '^(#app|#imports|#content/|nuxt|vue|h3|nitro)', message: '`shared` and `utils` are plain TypeScript: no Nuxt, Vue or Nitro.' },
+  framework: { regex: '^(#app|#imports|#content/|@nuxt/|nuxt|@vue/|vue|h3|nitro)', message: '`shared` and `utils` are plain TypeScript: no Nuxt, Vue or Nitro.' },
 }
 /** @type {(files: string[], restricted: (keyof typeof layers)[], ignores?: string[]) => import('eslint').Linter.Config} */
 const boundary = (files, restricted, ignores = []) => ({
@@ -56,7 +56,8 @@ export default createConfigForNuxt({
     boundary(['src/runtime/{shared,utils}/**'], ['v3', 'build', 'app', 'server', 'framework']),
     boundary(['src/runtime/server/**'], ['v3', 'build', 'app']),
     boundary(['src/runtime/app/**'], ['v3', 'build', 'server']),
-    boundary(['src/runtime/v3/{config,shared}/**'], ['build', 'app', 'server']),
+    boundary(['src/runtime/v3/config/**'], ['build', 'app', 'server']),
+    boundary(['src/runtime/v3/shared/**'], ['build', 'app', 'server', 'framework']),
     boundary(['src/runtime/v3/server/**'], ['build', 'app']),
     boundary(['src/runtime/v3/app/**'], ['build', 'server']),
     {

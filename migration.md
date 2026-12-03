@@ -75,7 +75,7 @@ A layer's `server/content.ts` is used when the project has none: the project's f
 
 ## App config
 
-With `compatibilityVersion: 4`, the app reads content through the server: in the browser, `content.get()` requests the `/__nuxt_content` API. Pages prerendered with `nuxt generate` don't request it on client-side navigation, because Nuxt loads their prerendered payloads.
+With `compatibilityVersion: 4`, the app reads content through the server: in the browser, `content.get()` requests the `/__nuxt_content` API. On a page prerendered with `nuxt generate`, a read inside `useAsyncData` doesn't request it on client-side navigation, because Nuxt loads the prerendered payload. A read outside `useAsyncData`, such as in `onMounted`, still requests the API, which a static host can't answer.
 
 ### Read content in the browser
 

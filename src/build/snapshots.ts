@@ -21,7 +21,7 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], isPublic: boolean) {
     const dir = join(nuxt.options.buildDir, 'content/prerender')
     nitro.options.serverAssets.push({ baseName: 'content', dir })
     nitro.hooks.hook('prerender:generate', async (route) => {
-      if (!route.route.startsWith(CONTENT_BASE_PATH)) return
+      if (!route.route.startsWith(`${CONTENT_BASE_PATH}/`)) return
       if (!isPublic) {
         route.skip = true
       }

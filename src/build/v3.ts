@@ -45,6 +45,7 @@ export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], configPaths: s
     typegen: {
       declaredSchema: name => collections[name]?.schema,
       hooks: withV3FieldTypes,
+      contentMeta: `/** Collections resolved at build time from the v3 \`content.config.ts\` of every layer. */\nreadonly collections: import('@nuxt/content/v3').ResolvedContentCollections\n`,
     } satisfies TypegenOptions,
   }
 }
