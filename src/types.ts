@@ -46,7 +46,7 @@ export interface ModuleOptions {
   build?: {
     markdown?: {
       /**
-       * Highlight code blocks with Shiki. Requires `shiki` to be installed in your project.
+       * Highlight code blocks with Shiki. Requires `shiki` and `@comark/plugin-shiki` to be installed in your project.
        * @see https://content.nuxt.com/docs/getting-started/configuration#highlight
        */
       highlight?: HighlightOptions | boolean
