@@ -1,0 +1,20 @@
+import type { ContentListFile, ContentRegistry, NavigationItem, SourceData } from 'comark-content'
+import type { FullFile } from './shared/query'
+
+/** Nuxt Content v3 name of a navigation tree node returned by `queryCollectionNavigation()`. */
+export type ContentNavigationItem = NavigationItem
+
+/**
+ * Full document type of every collection, keyed by collection name, as returned
+ * by `queryCollection(name).first()`. Mirrors v3's `Collections` and is filled in
+ * by the generated `ContentRegistry` augmentation (`.nuxt/content/types.d.ts`).
+ */
+export type Collections = {
+  [K in keyof ContentRegistry]: FullFile<ContentListFile<SourceData<K>>>
+}
+
+/**
+ * v3 restricted this to `type: 'page'` collections. The registry doesn't record
+ * collection types, so every collection is included.
+ */
+export type PageCollections = Collections

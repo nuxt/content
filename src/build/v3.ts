@@ -1,0 +1,67 @@
+import { addComponent, addImports, addServerImports, type Resolver } from '@nuxt/kit'
+import type { AnyComarkContent, ContentPlugin, TypegenFieldContext } from 'comark-content'
+import defu from 'defu'
+import type { Nuxt } from 'nuxt/schema'
+import type { ContentSurface } from '../runtime/shared/instances'
+import { resolveContentConfigCollections } from '../runtime/v3/config/evaluate'
+import type { ResolvedContentCollections } from '../runtime/v3/config/types'
+import { serverPlugins } from '../runtime/v3/server/content-plugins'
+import type { TypegenOptions } from './typegen'
+
+const COMPOSABLES = ['queryCollection', 'queryCollectionNavigation', 'queryCollectionItemSurroundings', 'queryCollectionSearchSections']
+
+/**
+ * The Content v3 compatibility layer: `content.config.ts` collections, the `queryCollection*` composables and the deprecated `<ContentRenderer>` and `<MDC>`.
+ * `configPaths` are the v3 `content.config.ts` files to read collections from, lowest priority first.
+ */
+export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], configPaths: string[]) {
+  // Evaluated here (not at runtime) so configs may use build-time APIs such as `useNuxt()`.
+  const collections: ResolvedContentCollections = Object.assign({}, ...configPaths.map(path => resolveContentConfigCollections(path)))
+
+  // The package export targets `dist/runtime/*.js`, which a stubbed build doesn't emit.
+  nuxt.options.nitro.alias = defu(nuxt.options.nitro.alias, {
+    '@nuxt/content/v3/server': resolve('./runtime/v3/server/composables'),
+  })
+  // Only the v3 browser plugins load sqlite-wasm.
+  nuxt.options.vite.optimizeDeps = defu(nuxt.options.vite.optimizeDeps, {
+    exclude: ['@sqlite.org/sqlite-wasm'],
+  })
+
+  addComponent({ name: 'MDC', filePath: resolve('./runtime/v3/app/components/MDC') })
+  addComponent({
+    name: 'ContentRenderer',
+    filePath: resolve('./runtime/v3/app/components/ContentRenderer'),
+    // Rendered as the JSDoc of the generated component types, so editors flag `<ContentRenderer>`.
+    meta: { description: '@deprecated Use `<ContentDocument>` instead.' },
+  })
+  addImports([...COMPOSABLES, 'useSearchCollection'].map(name => ({ name, from: resolve('./runtime/v3/app/composables') })))
+  addServerImports(COMPOSABLES.map(name => ({ name, from: resolve('./runtime/v3/server/composables') })))
+
+  return {
+    /** `import.meta.*` values the v3 server entry reads. */
+    defines: { 'import.meta.content.collections': collections },
+    /** The v3 plugins for the module's own instance, unless `createNuxtContent()` already installed them with a shared database. */
+    modulePlugins: (content: ContentSurface): ContentPlugin<any>[] => 'query' in content ? [] : serverPlugins(),
+    typegen: {
+      declaredSchema: name => collections[name]?.schema,
+      hooks: withV3FieldTypes,
+    } satisfies TypegenOptions,
+  }
+}
+
+/**
+ * v3 typed `seo` as `{ title?, description? } & Record<string, any>`, so extra keys like `seo.ogImage` type-check.
+ * Comark's JSON Schema can't express open objects, so the rendered type is widened instead.
+ */
+function withV3FieldTypes(hooks: AnyComarkContent['hooks']): AnyComarkContent['hooks'] {
+  return {
+    ...hooks,
+    callHook: async (name: string, ...args: unknown[]) => {
+      await (hooks.callHook as (name: string, ...args: unknown[]) => Promise<unknown>)(name, ...args)
+      const ctx = args[0] as TypegenFieldContext
+      if (name === 'typegen:field' && ctx.path.length === 1 && (ctx.path[0] === 'seo' || ctx.path[0] === 'data.seo')) {
+        ctx.type = `(${ctx.type}) & Record<string, any>`
+      }
+    },
+  } as AnyComarkContent['hooks']
+}

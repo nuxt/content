@@ -50,7 +50,6 @@ import fs from 'comark-content/sources/fs'
 import media from 'comark-content/plugins/media'
 
 export const content = createNuxtContent({
-  mode: 'hybrid',
   // single source
   name: 'content',
   source: fs('content', { cwd: import.meta.rootDir }),
@@ -59,7 +58,6 @@ export const content = createNuxtContent({
 
 // or several named sources → contentHub under the hood
 export const content = createNuxtContent({
-  mode: 'hybrid',
   sources: {
     docs: fs('content/docs', { cwd: import.meta.rootDir, prefix: '/docs' }),
     blog: fs('content/blog', { cwd: import.meta.rootDir, prefix: '/blog' }),
@@ -77,7 +75,22 @@ A layer's `server/content.ts` is used when the project has none: the project's f
 
 ## App config
 
-Plugins passed to `server/content.ts` only run on the server. In hybrid mode, the browser has its own content instance, loaded from the prerendered snapshot. With `compatibilityVersion: 4`, add plugins to it in `app/content.ts`:
+With `compatibilityVersion: 4`, the app reads content through the server: in the browser, `content.get()` requests the `/__nuxt_content` API. Pages prerendered with `nuxt generate` don't request it on client-side navigation, because Nuxt loads their prerendered payloads.
+
+### Read content in the browser
+
+A single-page app (`ssr: false`) on a static host has no server to request. To read content in the browser, create the `content` the app reads in `app/content.ts`:
+
+```ts
+// app/content.ts
+import { createNuxtContent } from '@nuxt/content/app'
+
+export const content = createNuxtContent()
+```
+
+The auto-imported `content` is then this one. In the browser, it reads its own content instances, which load the snapshots prerendered at build time. With an `app/content.ts`, the module publishes these snapshots under `/__nuxt_content/`. Without one, they stay in the server assets and aren't published.
+
+Plugins passed to `server/content.ts` only run on the server. Pass the plugins of the browser instances to `createNuxtContent()`:
 
 ```ts
 // app/content.ts
@@ -90,7 +103,15 @@ export const content = createNuxtContent({
 })
 ```
 
-The `content` it exports is the one the auto-imported `content` reads. In server-only mode the browser reads through the server, and the v3 compatibility layer creates its own browser instance, so `app/content.ts` isn't used in either case.
+With `compatibilityVersion: 3`, the compatibility layer creates its own browser instances, as v3 did, so `app/content.ts` isn't used.
+
+### The `mode` option is removed
+
+`content.mode` and the `mode` option of `createNuxtContent()` no longer exist. Remove them from `nuxt.config.ts` and `server/content.ts`:
+
+- `mode: 'server-only'` is the behavior with `compatibilityVersion: 4`.
+- `mode: 'hybrid'` with `compatibilityVersion: 4` becomes an `app/content.ts`, as shown in "Read content in the browser."
+- With `compatibilityVersion: 3`, the browser always reads its own instances, and the snapshots are always published.
 
 ## Code highlighting
 
@@ -137,7 +158,6 @@ import fs from 'comark-content/sources/fs'
 import toc from 'comark/plugins/toc'
 
 export const content = createNuxtContent({
-  mode: 'hybrid',
   source: fs('content', { cwd: import.meta.rootDir }),
   markdown: {
     plugins: [toc({ depth: 3 })],
