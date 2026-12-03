@@ -145,6 +145,8 @@ export const content = createNuxtContent({
 })
 ```
 
+The `footnotes`, `emoji` and `binding` plugins are registered too, so `[^1]` footnotes, `:rocket:` shortcodes and `{{ }}` bindings render. Bindings use Comark's namespaced paths: replace v3's `{{ $doc.title }}` with `{{ frontmatter.title }}`, and values from the `data` prop with `{{ data.name }}`.
+
 With Nuxt UI, `heading-links` isn't registered: Nuxt UI's `Prose*` heading components add the links themselves, as in v3, and both would nest a link inside another. `content.renderer.anchorLinks` still picks the levels, through `runtimeConfig.public.mdc.headings.anchorLinks`, which Nuxt UI reads. If your own `ProseH2` (or `H2`) component adds a link, set `content.renderer.anchorLinks` to `false`:
 
 ```ts

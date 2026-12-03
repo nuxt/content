@@ -144,6 +144,8 @@ export default defineNuxtModule<ModuleOptions>({
      * Components
      */
     addComponent({ name: 'ContentDocument', filePath: resolve('./runtime/components/ContentDocument') })
+    // Priority -1 lets an app's own `Binding` or `ProseBinding` win.
+    addComponent({ name: 'Binding', filePath: resolve('./runtime/components/Binding.ts'), priority: -1 })
     // `@comark/vue` only has a named export; `addComponent` would otherwise import `default`.
     addComponent({
       name: 'Markdown',

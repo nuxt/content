@@ -6,6 +6,9 @@ import titleDescription from 'comark/plugins/title-description'
 import headingLinks from 'comark/plugins/heading-links'
 import { v3ServerPlugins } from '../v3/content-plugins.server'
 import externalLinks from 'comark/plugins/external-links'
+import footnotes from 'comark/plugins/footnotes'
+import emoji from 'comark/plugins/emoji'
+import binding from 'comark/plugins/binding'
 import { highlight } from '#content/highlight'
 
 export type ContentInstance = AnyComarkContent
@@ -89,9 +92,9 @@ function createInstance(
 /**
  * Append the default Comark plugins (`toc`, configured through
  * `content.build.markdown.toc`, `title-description`, `heading-links`, configured through
- * `content.renderer.anchorLinks`, and `external-links`) and the Shiki plugin configured
- * through `content.build.markdown.highlight`. A plugin the user already
- * registered under the same name is kept instead.
+ * `content.renderer.anchorLinks`, `external-links`, `footnotes`, `emoji` and `binding`)
+ * and the Shiki plugin configured through `content.build.markdown.highlight`. A plugin
+ * the user already registered under the same name is kept instead.
  */
 function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOptions['markdown'] {
   const userPlugins = markdown?.plugins ?? []
@@ -103,6 +106,10 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
     titleDescription(),
     anchorLinks.length ? headingLinks({ tags: anchorLinks }) : undefined,
     externalLinks(),
+    // After `toc` and `heading-links`, so the `Footnotes` heading it appends isn't in the TOC.
+    footnotes(),
+    emoji(),
+    binding(),
     highlight,
   ].filter((plugin): plugin is ComarkPlugin => !!plugin && !userNames.has(plugin.name))
   return { ...markdown, plugins: [...userPlugins, ...defaults] }
