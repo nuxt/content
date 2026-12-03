@@ -1,20 +1,18 @@
-import { comarkContent, contentHub, type CacheArtifact, type ContentOptions, type ContentSource, type AnyComarkContent, type ContentHub } from 'comark-content'
+import { comarkContent, contentHub, type CacheArtifact, type ContentOptions, type ContentSource } from 'comark-content'
 import { withSnapshot } from 'comark-content/sources/snapshot'
 import type { ComarkPlugin } from 'comark'
 import toc from 'comark/plugins/toc'
 import titleDescription from 'comark/plugins/title-description'
 import headingLinks from 'comark/plugins/heading-links'
-import { v3ServerPlugins } from '../v3/content-plugins.server'
 import externalLinks from 'comark/plugins/external-links'
 import { highlight } from '#content/highlight'
+import { serverPlugins } from '#content/server-plugins'
+import { CONTENT_BASE_PATH } from '../shared/constants'
+import type { ContentSurface } from '../shared/instances'
 
-export type ContentInstance = AnyComarkContent
-// `ContentHub<any>`: a hub over a mutable instance array isn't assignable to the
-// default `ContentHub<readonly AnyComarkContent[]>` (its `query` is invariant in T).
-export type ContentSurface = ContentInstance | ContentHub<any>
+export type { ContentSurface }
 
 interface NuxtContentOptions extends Omit<ContentOptions, 'source' | 'plugins'> {
-  mode: 'server-only' | 'hybrid'
   /**
    * One source for a single Content instance (name defaults to `default`),
    * or a map of named sources composed through `contentHub()`.
@@ -72,12 +70,12 @@ function createInstance(
   options: NuxtContentOptions,
   sharedPlugins: ContentOptions['plugins'],
 ) {
-  const { mode: _mode, sources: _sources, source: _source, name: _name, plugins: _plugins, ...rest } = options
+  const { sources: _sources, source: _source, name: _name, plugins: _plugins, ...rest } = options
 
   return comarkContent(name, {
     ...rest,
     markdown: withDefaultPlugins(rest.markdown),
-    basePath: '/__nuxt_content',
+    basePath: CONTENT_BASE_PATH,
     source: wrapSource(source, name),
     plugins: [
       ...(options.plugins ?? []),
@@ -109,7 +107,7 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
 }
 
 /**
- * Create a Nuxt Content surface backed by comark-content.
+ * Create the Nuxt Content of the server, backed by comark-content.
  *
  * Pass a single `source` for one instance, or `sources` for several named
  * instances composed with `contentHub()`. Production cold starts hydrate from
@@ -118,13 +116,13 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
 export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
   // One shared plugin set (and therefore one SQLite database) across every
   // instance so hub FTS ranks correctly.
-  const sharedPlugins = v3ServerPlugins()
+  const sharedPlugins = serverPlugins()
 
   if (options.sources && Object.keys(options.sources).length > 0) {
     const instances = Object.entries(options.sources).map(([name, source]) =>
       createInstance(name, source, options, sharedPlugins),
     )
-    return contentHub(instances, { basePath: '/__nuxt_content' })
+    return contentHub(instances, { basePath: CONTENT_BASE_PATH })
   }
 
   if (!options.source) {

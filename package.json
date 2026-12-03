@@ -23,9 +23,9 @@
       "import": "./dist/module.mjs"
     },
     "./v3": "./dist/runtime/v3/index.js",
-    "./v3/server": "./dist/runtime/v3/composables.server.js",
-    "./app": "./dist/runtime/client-content/app.js",
-    "./worker": "./dist/runtime/client-content/worker/index.js",
+    "./v3/server": "./dist/runtime/v3/server/composables.js",
+    "./app": "./dist/runtime/app/content.js",
+    "./worker": "./dist/runtime/app/worker/index.js",
     "./utils": "./dist/runtime/utils/index.js",
     "./server": "./dist/runtime/server/content.js"
   },
@@ -48,6 +48,7 @@
     "release": "npm run lint && npm run test && npm run prepack && changelogen --release && npm publish && git push --follow-tags",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:unit": "vitest run test/unit",
     "test:watch": "vitest watch",
     "test:types": "vue-tsc --noEmit && cd playground && vue-tsc --noEmit",
     "typecheck": "npm run dev:prepare && nuxt prepare examples/v3-multi-source && nuxt prepare examples/v3-layers && vue-tsc --noEmit && vue-tsc --noEmit -p playground && vue-tsc --noEmit -p examples/v3-multi-source && vue-tsc --noEmit -p examples/v3-layers",
