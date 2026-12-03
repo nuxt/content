@@ -173,7 +173,7 @@ export default defineNuxtModule<ModuleOptions>({
       }
     }
 
-    // Prerender database.sql routes for each collection to fetch dump
+    // Prerender public collection dumps by default so browsers can fetch them.
     nuxt.options.routeRules ||= {}
 
     nuxt.options.routeRules![`/__nuxt_content/**`] = {
@@ -186,7 +186,7 @@ export default defineNuxtModule<ModuleOptions>({
     manifest.collections.forEach((collection) => {
       if (!collection.private) {
         const key = `/__nuxt_content/${collection.name}/sql_dump.txt`
-        nuxt.options.routeRules![key] = { ...nuxt.options.routeRules![key], prerender: true }
+        nuxt.options.routeRules![key] = defu(nuxt.options.routeRules![key], { prerender: true })
       }
     })
 

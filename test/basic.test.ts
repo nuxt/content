@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises'
 import { createResolver } from '@nuxt/kit'
-import { setup, $fetch } from '@nuxt/test-utils'
+import { setup, $fetch, useTestContext } from '@nuxt/test-utils/e2e'
 import type { Nuxt } from '@nuxt/schema'
 import { afterAll, describe, expect, test } from 'vitest'
 import { loadContentConfig } from '../src/utils/config'
@@ -11,6 +11,7 @@ import { initiateValidatorsContext } from '../src/utils/dependencies'
 import type { LocalDevelopmentDatabase } from '../src/module'
 
 const resolver = createResolver(import.meta.url)
+const dumpRoute = '/__nuxt_content/content/sql_dump.txt'
 
 async function cleanup() {
   await fs.rm(resolver.resolve('./fixtures/basic/node_modules'), { recursive: true, force: true })
@@ -29,6 +30,11 @@ describe('basic', async () => {
   await setup({
     rootDir: resolver.resolve('./fixtures/basic'),
     dev: true,
+    nuxtConfig: { routeRules: { [dumpRoute]: { prerender: false } } },
+  })
+
+  test('respects an explicit route rule disabling SQL dump prerendering', () => {
+    expect(useTestContext().nuxt?.options.routeRules?.[dumpRoute]?.prerender).toBe(false)
   })
 
   describe('`content.config.ts`', async () => {
