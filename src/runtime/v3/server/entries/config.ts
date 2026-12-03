@@ -1,7 +1,7 @@
 import json from 'comark-content/plugins/json'
 import yaml from 'comark-content/plugins/yaml'
-import { createNuxtContent } from '../../server/content'
-import { createContentConfigSources } from '../config/sources'
+import { createContentConfigSources } from '../../config/sources'
+import { createNuxtContent } from '../content'
 
 // Used when the project has a Nuxt Content v3 `content.config.ts` (and no
 // `server/content.ts`): every collection becomes a named source on a content hub,

@@ -35,7 +35,7 @@ const logger = useLogger('@nuxt/content')
 
 /**
  * Normalize the v3 highlight config. Returns `false` when highlighting is not
- * configured, or when `shiki` (an optional peer dependency) isn't installed.
+ * configured, or when `shiki` or `@comark/plugin-shiki` isn't installed.
  */
 export async function resolveHighlightOptions(
   highlight: HighlightOptions | boolean | undefined,
@@ -44,14 +44,15 @@ export async function resolveHighlightOptions(
   if (!highlight) return false
 
   // Check and import from the same dirs: under pnpm, a layer's `shiki` only resolves from its `modulesDir`.
-  const installed = await ensureDependencyInstalled('shiki', {
+  // `shiki` is needed on top of the plugin: themes and languages are imported from it directly.
+  const installed = await ensureDependencyInstalled(['shiki', '@comark/plugin-shiki'], {
     rootDir: nuxt.options.rootDir,
     searchPaths: nuxt.options.modulesDir,
     // Never prompt during `nuxi prepare` (commonly run from `postinstall`).
     prompt: nuxt.options._prepare ? false : undefined,
   })
-  if (!installed) {
-    logger.warn('`content.build.markdown.highlight` is configured but `shiki` is not installed: code blocks won\'t be highlighted. Install `shiki` in your project to enable highlighting.')
+  if (installed !== true) {
+    logger.warn('`content.build.markdown.highlight` is configured but `shiki` or `@comark/plugin-shiki` is not installed: code blocks won\'t be highlighted. Install `shiki` and `@comark/plugin-shiki` in your project to enable highlighting.')
     return false
   }
 

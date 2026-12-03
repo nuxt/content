@@ -5,8 +5,10 @@ import toc from 'comark/plugins/toc'
 import titleDescription from 'comark/plugins/title-description'
 import headingLinks from 'comark/plugins/heading-links'
 import externalLinks from 'comark/plugins/external-links'
+import footnotes from 'comark/plugins/footnotes'
+import emoji from 'comark/plugins/emoji'
+import binding from 'comark/plugins/binding'
 import { highlight } from '#content/highlight'
-import { serverPlugins } from '#content/server-plugins'
 import { CONTENT_BASE_PATH } from '../shared/constants'
 import type { ContentSurface } from '../shared/instances'
 
@@ -64,32 +66,23 @@ function wrapSource(source: ContentSource, name: string): ContentSource {
   return withSnapshot(source as Parameters<typeof withSnapshot>[0], loadSnapshot, loadManifest)
 }
 
-function createInstance(
-  name: string,
-  source: ContentSource,
-  options: NuxtContentOptions,
-  sharedPlugins: ContentOptions['plugins'],
-) {
-  const { sources: _sources, source: _source, name: _name, plugins: _plugins, ...rest } = options
+function createInstance(name: string, source: ContentSource, options: NuxtContentOptions) {
+  const { sources: _sources, source: _source, name: _name, ...rest } = options
 
   return comarkContent(name, {
     ...rest,
     markdown: withDefaultPlugins(rest.markdown),
     basePath: CONTENT_BASE_PATH,
     source: wrapSource(source, name),
-    plugins: [
-      ...(options.plugins ?? []),
-      ...(sharedPlugins ?? []),
-    ],
   })
 }
 
 /**
  * Append the default Comark plugins (`toc`, configured through
  * `content.build.markdown.toc`, `title-description`, `heading-links`, configured through
- * `content.renderer.anchorLinks`, and `external-links`) and the Shiki plugin configured
- * through `content.build.markdown.highlight`. A plugin the user already
- * registered under the same name is kept instead.
+ * `content.renderer.anchorLinks`, `external-links`, `footnotes`, `emoji` and `binding`)
+ * and the Shiki plugin configured through `content.build.markdown.highlight`. A plugin
+ * the user already registered under the same name is kept instead.
  */
 function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOptions['markdown'] {
   const userPlugins = markdown?.plugins ?? []
@@ -101,6 +94,10 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
     titleDescription(),
     anchorLinks.length ? headingLinks({ tags: anchorLinks }) : undefined,
     externalLinks(),
+    // After `toc` and `heading-links`, so the `Footnotes` heading it appends isn't in the TOC.
+    footnotes(),
+    emoji(),
+    binding(),
     highlight,
   ].filter((plugin): plugin is ComarkPlugin => !!plugin && !userNames.has(plugin.name))
   return { ...markdown, plugins: [...userPlugins, ...defaults] }
@@ -114,13 +111,9 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
  * the prerendered snapshot via `withSnapshot()`.
  */
 export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
-  // One shared plugin set (and therefore one SQLite database) across every
-  // instance so hub FTS ranks correctly.
-  const sharedPlugins = serverPlugins()
-
   if (options.sources && Object.keys(options.sources).length > 0) {
     const instances = Object.entries(options.sources).map(([name, source]) =>
-      createInstance(name, source, options, sharedPlugins),
+      createInstance(name, source, options),
     )
     return contentHub(instances, { basePath: CONTENT_BASE_PATH })
   }
@@ -129,5 +122,5 @@ export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
     throw new Error('createNuxtContent: pass `source` or `sources`.')
   }
 
-  return createInstance(options.name ?? 'default', options.source, options, sharedPlugins)
+  return createInstance(options.name ?? 'default', options.source, options)
 }
