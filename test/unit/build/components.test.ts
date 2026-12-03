@@ -87,6 +87,14 @@ describe('componentsTemplate', () => {
     expect(winner([nuxtLink, global('ProseA')])).toBe('global')
   })
 
+  it('keeps the module\'s `Binding` from a packed install unless the app has its own', () => {
+    // In `dist`, the path has no `.ts` extension.
+    const binding = component('Binding', '/app/node_modules/@nuxt/content/dist/runtime/app/components/Binding')
+    expect(winner([binding])).toBe('binding=/app/node_modules/@nuxt/content/dist/runtime/app/components/Binding')
+    expect(winner([binding, project('Binding')])).toBe('binding=/app/components/Binding.vue')
+    expect(winner([binding, global('ProseBinding')])).toBe('global')
+  })
+
   it('imports `components/content` and `Prose*` components, and lazy-loads `*.lazy` and other project ones', () => {
     const template = componentsTemplate([
       component('ContentBundled', '/app/components/content/Bundled.vue'),

@@ -8,8 +8,11 @@ import type { ContentReader } from './content'
 const COMPONENT_FILE_RE = /\.(?:vue|ts)$/
 const LAZY_COMPONENT_FILE_RE = /\.lazy\.(?:vue|ts)$/
 const PROSE_RE = /^Prose(?=[A-Z])/
-/** Tag name in documents -> Nuxt component name. */
-const BUNDLED_BUILTIN_COMPONENTS: Record<string, string> = { A: 'NuxtLink' }
+/**
+ * Tag name in documents -> Nuxt component name.
+ * `Binding` is the module's own: in a packed install its path has no `.vue` or `.ts` extension, so the loop below skips it.
+ */
+const BUNDLED_BUILTIN_COMPONENTS: Record<string, string> = { A: 'NuxtLink', Binding: 'Binding' }
 
 /**
  * Where a candidate comes from, highest priority first. For a tag `foo`, documents can resolve
@@ -107,7 +110,7 @@ async function collectUsedComponents(readContent: ContentReader): Promise<Set<st
  *   an async component, so they're only loaded by pages that use them, as in v3. Importing all
  *   module components statically would pull in their optional peer deps (Nuxt UI's `UChart`).
  *   Components of layers, including ones installed in `node_modules`, are project components.
- * - for built-ins such as `NuxtLink` (rendering `a`), a static import.
+ * - for built-ins such as `NuxtLink` (rendering `a`) and the module's `Binding`, a static import.
  *
  * Entries are ready to pass to `defineMarkdownDocumentComponent`: lazy ones are wrapped in
  * `defineAsyncComponent`, and static ones with a `setup` too, so an async `setup` resolves the
