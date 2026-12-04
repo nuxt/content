@@ -61,6 +61,7 @@ export default defineNuxtModule<ModuleOptions>({
     const defines = {
       'import.meta.rootDir': nuxt.options.rootDir,
       'import.meta.content.compatibilityVersion': options.compatibilityVersion,
+      'import.meta.content.buildId': nuxt.options.buildId,
       'import.meta.content.highlight': highlight,
       'import.meta.content.toc': toc,
       'import.meta.content.anchorLinks': anchorLinks,

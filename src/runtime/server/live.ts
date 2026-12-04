@@ -57,8 +57,9 @@ interface LiveState {
   hub?: ContentHub<any>
 }
 
+// One key per build, so deployments sharing a driver don't serve each other's commits.
 // Instance names have no `-`, so the key can't collide with theirs.
-const COMMITS_KEY = 'live-commits'
+const COMMITS_KEY = `live-commits-${import.meta.content.buildId}`
 
 const liveState = (content: ContentSurface) => (content as { [LIVE]?: LiveState })[LIVE]
 const sourceNames = (content: ContentSurface): string[] => isHub(content) ? [...content.names] : [content.name]

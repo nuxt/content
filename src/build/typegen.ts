@@ -105,6 +105,8 @@ readonly rootDir: string
 readonly content: {
 /** Resolved \`content.compatibilityVersion\`. With \`3\`, v3 query/search composables are enabled and sql-query + FTS plugins are injected into the Content instance. */
 readonly compatibilityVersion: 3 | 4
+/** The app's \`buildId\`, in server code. */
+readonly buildId: string
 /** Names of the content instances, defined for \`app/content.ts\` and \`app/content.worker.ts\` in the app build. */
 readonly sources: string[]
 ${contentMeta}/** Resolved \`content.build.markdown.highlight\` options, \`false\` when highlighting is disabled. */

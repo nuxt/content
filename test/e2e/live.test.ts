@@ -1,8 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
+import { buildNuxt, loadNuxt } from '@nuxt/kit'
 import { setup, useTestContext } from '@nuxt/test-utils/e2e'
 import { forge, json, liveFixtureDir, push, title, tmpDir, useLiveServers } from '../fixtures/live-fixture'
+import { startVercelFunction } from '../fixtures/vercel-function'
 
 describe('live content, with a source per repository', async () => {
   await setup({
@@ -115,6 +117,30 @@ describe('live content, with a source per repository', async () => {
     await push(first, 'acme/docs', 'd3')
     expect(await title(second, '/docs')).toBe('Docs at d3')
     expect((await forge(second)).asked.filter(request => /^(?:head|commits) /.test(request))).toEqual([])
+  })
+
+  it('serves each build its own commits when two builds share one cache driver', { timeout: 180_000 }, async () => {
+    const buildDir = tmpDir()
+    // Nuxt sets `buildId` to `test` in tests, and to a random UUID otherwise.
+    const nuxt = await loadNuxt({ cwd: liveFixtureDir, overrides: { buildId: 'preview', buildDir, nitro: { output: { dir: join(buildDir, 'output') } } } })
+    try {
+      await buildNuxt(nuxt)
+    }
+    finally {
+      await nuxt.close()
+    }
+    // Two deployments, such as previews of two branches, on one shared cache.
+    const LIVE_CACHE_DIR = tmpDir()
+    const main = await start({ LIVE_CACHE_DIR })
+    expect(await title(main, '/docs')).toBe('Docs at d1')
+    const preview = await startVercelFunction(join(buildDir, 'output'), { LIVE_CACHE_DIR, LIVE_FORGE: 'online', LIVE_DOCS_HEAD: 'd3' })
+    try {
+      expect(await title(preview, '/docs')).toBe('Docs at d3')
+      expect(await title(main, '/docs')).toBe('Docs at d1')
+    }
+    finally {
+      preview.stop()
+    }
   })
 
   it('reads only the files that changed since the build on a cold start at a newer commit', { timeout: 20_000 }, async () => {
