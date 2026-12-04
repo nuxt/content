@@ -32,5 +32,6 @@
 - A value the server files read as `import.meta.*` goes in `defines` in `src/module.ts`, and an alias they import goes in `alias`. Both are applied to Nitro and to the module process, which imports the server entry through jiti.
 - Virtual modules are named `#content/<name>`.
 - v3 extends v4 by calling it. With `compatibilityVersion: 3`, `@nuxt/content/server` resolves to `src/runtime/v3/server/content.ts`, whose `createNuxtContent()` calls the v4 one with the v3 plugins added.
-- There is no `mode` option. The app reads through the server unless the project has an `app/content.ts`, and the snapshots are public only when the browser loads them: see `setupSnapshots()` in `src/module.ts`.
+- There is no `mode` option. The app reads through the server unless the project has an `app/content.ts`, and the snapshots are public only when the browser loads them, with an `app/content.ts` or an `app/content.worker.ts`: see `setupSnapshots()` in `src/module.ts`.
+- The worker entry's alias is `@nuxt/content/worker-entry`, not `#content/<name>`: `new URL()` would read the `#` as a hash.
 - Public entries are the `exports` of `package.json`. Update them when you move the file they point to.

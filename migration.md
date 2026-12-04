@@ -105,6 +105,41 @@ export const content = createNuxtContent({
 
 With `compatibilityVersion: 3`, the compatibility layer creates its own browser instances, as v3 did, so `app/content.ts` isn't used.
 
+A layer can ship `app/content.ts`. When the project has its own, the project's file wins.
+
+### Search in a web worker
+
+v3's `queryCollectionSearchSections()` and `useSearchCollection()` ran in the browser. With `compatibilityVersion: 4`, declare the instances to search in `app/content.worker.ts`. They run in a web worker, which loads the prerendered snapshots, so search works on a static host:
+
+```ts
+// app/content.worker.ts
+import { createNuxtContentWorker, sqliteFullTextSearch, sqliteWasm } from '@nuxt/content/worker'
+
+export default createNuxtContentWorker({
+  // One database for every instance, so a search ranks them together.
+  plugins: [sqliteFullTextSearch({ database: sqliteWasm() })],
+})
+```
+
+The module only evaluates this file in the worker, so sqlite-wasm stays out of the app's bundle. Read the worker with the auto-imported `useNuxtContentWorker()`:
+
+```vue
+<script setup lang="ts">
+const { locale } = useI18n()
+// The instances to load: here, one per locale.
+const { status, warmup, search } = useNuxtContentWorker({ instances: () => [`docs_${locale.value}`] })
+
+// Load the snapshots once the page is ready, so the first search is fast.
+onNuxtReady(warmup)
+</script>
+
+<template>
+  <UContentSearch :search="search" :search-status="status" />
+</template>
+```
+
+`status` is `idle`, `loading`, `ready`, or `error`. When `instances` changes, the worker loads the new instances. `get()` and `list()` read the same instances. With an `app/content.worker.ts`, the module publishes the snapshots under `/__nuxt_content/`, as it does for `app/content.ts`. A layer can ship this file too.
+
 ### The `mode` option is removed
 
 `content.mode` and the `mode` option of `createNuxtContent()` no longer exist. Remove them from `nuxt.config.ts` and `server/content.ts`:

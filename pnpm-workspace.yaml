@@ -9,12 +9,7 @@ overrides:
   "@nuxt/content": "link:."
   # postcss-merge-rules@9.1 uses `sameContainer`, added in cssnano-utils@8.2.0, but declares ^8.1.0
   "postcss-merge-rules@9>cssnano-utils": ^8.2.0
-  comark: "https://pkg.pr.new/comarkdown/comark/comark@94d17f5"
-  # comarkdown/comark-content#173: comark-content 0.6.5 still imports `parseFrontmatter` from `comark`.
-  comark-content: "https://pkg.pr.new/comark-content@5b30207"
-
-# The overrides above are URLs, which pnpm blocks below the top level. Remove them once comark and comark-content are released.
-blockExoticSubdeps: false
+  comark: ^0.10.0
 
 allowBuilds:
   "@parcel/watcher": false
@@ -32,9 +27,10 @@ minimumReleaseAgeExclude:
   - "@nuxt/vite-server@4.6.0 || 4.7.0"
   - nuxt@4.6.0 || 4.7.0
   - cssnano-utils@8.2.0
-  - "@comark/vue@0.9.1"
-  - comark@0.9.1
-  - comark-content@0.6.0
+  - "@comark/vue@0.9.1 || 0.10.0"
+  - "@comark/plugin-shiki@0.10.0"
+  - comark@0.9.1 || 0.10.0
+  - comark-content@0.6.0 || 0.7.0
   - "@nuxt/test-utils@4.4.0"
   - "@nuxt/nitro-v3-server@4.7.0"
   - nitropack@2.14.0

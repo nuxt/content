@@ -4,13 +4,14 @@ import { setupAnchorLinks } from './build/anchor-links'
 import { setupComponents } from './build/components'
 import { cloneContent, createContentReader, importContent } from './build/content'
 import { setupDev } from './build/dev'
-import { resolveAppContentEntry, resolveServerContentEntry } from './build/entry'
+import { resolveAppContentEntry, resolveServerContentEntry, resolveWorkerContentEntry } from './build/entry'
 import { resolveHighlightOptions, setupHighlight } from './build/highlight'
 import { setupMedia } from './build/media'
 import { setupSnapshots } from './build/snapshots'
 import { resolveTocOptions } from './build/toc'
 import { setupTypes } from './build/typegen'
 import { setupV3, warnIgnoredContentConfigs } from './build/v3'
+import { setupWorker } from './build/worker'
 import { CONTENT_BASE_PATH, DEV_BASE_PATH } from './runtime/shared/constants'
 import { instancesOf } from './runtime/shared/instances'
 import type { ModuleOptions } from './types'
@@ -37,12 +38,14 @@ export default defineNuxtModule<ModuleOptions>({
      */
     const projectServerEntry = resolveServerContentEntry(nuxt)
     const projectAppEntry = resolveAppContentEntry(nuxt)
+    const projectWorkerEntry = resolveWorkerContentEntry(nuxt)
     const v3 = options.compatibilityVersion === 3
-      ? setupV3(nuxt, resolve, { serverEntry: projectServerEntry, appEntry: projectAppEntry })
+      ? setupV3(nuxt, resolve, { serverEntry: projectServerEntry, appEntry: projectAppEntry, workerEntry: projectWorkerEntry })
       : undefined
     if (!v3) warnIgnoredContentConfigs(nuxt)
     const serverEntry = projectServerEntry ?? v3?.serverEntry ?? resolve('./runtime/server/entries/default')
     const appEntry = v3?.appEntry ?? projectAppEntry ?? resolve('./runtime/app/entries/default')
+    const workerEntry = v3 ? undefined : projectWorkerEntry
 
     /**
      * Build config
@@ -105,7 +108,7 @@ export default defineNuxtModule<ModuleOptions>({
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
     // Published only when the browser hydrates instances from them.
-    setupSnapshots(nuxt, names, !!(projectAppEntry || v3))
+    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3))
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
@@ -114,6 +117,7 @@ export default defineNuxtModule<ModuleOptions>({
      */
     addImports({ name: 'content', from: appEntry })
     nuxt.options.alias['@nuxt/content/app'] = resolve('./runtime/app/content')
+    nuxt.options.alias['@nuxt/content/worker'] = resolve('./runtime/app/worker/index')
     nuxt.options.vite.define = defu(nuxt.options.vite.define, {
       'import.meta.content.compatibilityVersion': JSON.stringify(options.compatibilityVersion),
       // The instance names, inlined for `app/content.ts`: it can't `await` the manifest that lists them.
@@ -122,6 +126,9 @@ export default defineNuxtModule<ModuleOptions>({
     // Bundled so it shares the app's Vue on the server: left external (pnpm), it loads its own and can't see app components.
     nuxt.options.build.transpile.push('@comark/vue')
     setupComponents(nuxt, { document: resolve('./runtime/app/components/ContentDocument'), binding: resolve('./runtime/app/components/Binding') }, readContent)
+    if (workerEntry) {
+      await setupWorker(nuxt, { entry: workerEntry, names, runtime: resolve('./runtime/app/worker/index'), client: resolve('./runtime/app/worker/client') })
+    }
 
     /**
      * Dev, types and media

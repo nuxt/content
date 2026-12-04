@@ -16,11 +16,11 @@ const COMPOSABLES = ['queryCollection', 'queryCollectionNavigation', 'queryColle
 
 /**
  * The Content v3 compatibility layer: `content.config.ts` collections, the `queryCollection*` composables and the deprecated `<ContentRenderer>` and `<MDC>`.
- * `project` holds the project's own entry files: a `server/content.ts` replaces the `content.config.ts` files, and an `app/content.ts` isn't used.
+ * `project` holds the project's own entry files: a `server/content.ts` replaces the `content.config.ts` files, and an `app/content.ts` or `app/content.worker.ts` isn't used.
  */
-export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { serverEntry?: string, appEntry?: string }) {
-  if (project.appEntry) {
-    logger.warn('`app/content.ts` is only used with `compatibilityVersion: 4`, ignoring it.')
+export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { serverEntry?: string, appEntry?: string, workerEntry?: string }) {
+  for (const file of [project.appEntry && 'app/content.ts', project.workerEntry && 'app/content.worker.ts'].filter(Boolean)) {
+    logger.warn(`\`${file}\` is only used with \`compatibilityVersion: 4\`, ignoring it.`)
   }
   const configPaths = project.serverEntry ? [] : resolveContentConfigs(nuxt)
   // Evaluated here (not at runtime) so configs may use build-time APIs such as `useNuxt()`.
