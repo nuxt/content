@@ -17,7 +17,11 @@ export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig()
   const collection = getRouterParam(event, 'collection') || withoutBase(event.url.pathname, config.app.baseURL).split('/')[2] || ''
 
-  assertSafeQuery(sql, collection)
+  try {
+    assertSafeQuery(sql, collection)
+  } catch (cause) {
+    throw createError({ status: 400, statusText: 'Invalid query', cause })
+  }
 
   const conf = config.content as RuntimeConfig['content']
   if (conf.integrityCheck) {
