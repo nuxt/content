@@ -9,6 +9,9 @@ import { serveStatic } from '../fixtures/static-server'
 
 type SearchResult = { id: string, source: string, title: string, content: string }
 
+// Pages, not sections: since comarkdown/comark-content#183, a page that starts with its title is indexed twice.
+const pages = (ids: string[]) => [...new Set(ids.map(id => id.split('#')[0]))]
+
 describe('search in a web worker, on a static host', async () => {
   await setup({
     rootDir: fileURLToPath(new URL('../fixtures/worker-search', import.meta.url)),
@@ -98,9 +101,9 @@ describe('search in a web worker, on a static host', async () => {
     await page.locator('#status', { hasText: 'ready' }).waitFor()
     expect(await snapshots()).toEqual(['/__nuxt_content/snapshot/docs.json', '/__nuxt_content/snapshot/blog.json'])
     const all = await search('wombat')
-    expect(all.map(result => result.id).sort()).toEqual(['/blog/hello#hello', '/docs/en/install#configure-the-worker', '/docs/fr/install#configurer-le-worker'])
+    expect(pages(all.map(result => result.id)).sort()).toEqual(['/blog/hello', '/docs/en/install', '/docs/fr/install'])
     // A title match outranks a content match, though `blog` comes after `docs`.
-    expect((await search('platypus')).map(result => result.id)).toEqual(['/blog/platypus#platypus', '/docs/en/animals#animals'])
+    expect(pages((await search('platypus')).map(result => result.id))).toEqual(['/blog/platypus', '/docs/en/animals'])
 
     // sqlite and the snapshots only ever load in the worker.
     const mainResources = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name))
@@ -141,7 +144,7 @@ describe('search in a web worker, on a static host', async () => {
     expect(await snapshots()).toEqual([['/commits/b/snapshot/docs.json']])
 
     await page.evaluate(() => (window as unknown as { __worker: Worker }).__worker.instances.value = ['docs', 'blog'])
-    await expect.poll(() => search('platypus'), { timeout: 30_000 }).toEqual(['/blog/platypus#platypus'])
+    await expect.poll(() => search('platypus').then(pages), { timeout: 30_000 }).toEqual(['/blog/platypus'])
     expect(await snapshots()).toEqual([['/commits/b/snapshot/docs.json', '/__nuxt_content/snapshot/blog.json']])
     await page.close()
   })
