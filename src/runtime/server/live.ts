@@ -61,27 +61,23 @@ interface LiveState {
 // Instance names have no `-`, so the key can't collide with theirs.
 const COMMITS_KEY = `live-commits-${import.meta.content.buildId}`
 
-const liveState = (content: ContentSurface) => (content as { [LIVE]?: LiveState })[LIVE]
-const sourceNames = (content: ContentSurface): string[] => isHub(content) ? [...content.names] : [content.name]
-
-/** Validate `live` and attach its state to `content`. */
-export function setupLive(content: ContentSurface, options: LiveOptions, { cache, loadManifest }: {
+/** What `createNuxtContent()` attaches to a live content. The state is created on the first call, so a build without `live` bundles none of this file. */
+export interface LiveMark {
+  options: LiveOptions
   cache: CacheOptions | false | undefined
   /** Load the manifest of a source's build snapshot. */
   loadManifest: (name: string) => Promise<CacheArtifact | null>
-}) {
-  const instances: ContentInstance[] = isHub(content) ? [...content.instances] : [content]
-  const names = instances.map(instance => instance.name)
-  // `fs()` and `unstorage()` have no `withRef()`.
-  const unpinnable = instances.filter(instance => typeof instance.getSource()?.withRef !== 'function').map(instance => instance.name)
-  if (unpinnable.length) {
-    throw new Error(`createNuxtContent: \`live\` needs sources that can be pinned to a commit, such as \`forge()\` or a source with \`withRef()\`. ${unpinnable.map(name => `\`${name}\``).join(', ')} can't.`)
-  }
-  const { ref } = options
-  const missing = typeof ref === 'function' ? [] : names.filter(name => typeof ref?.[name] !== 'function')
-  if (!ref || missing.length) {
-    throw new Error(`createNuxtContent: \`live.ref\` needs a function returning the commit to serve${missing.length ? `, and has none for ${missing.map(name => `\`${name}\``).join(', ')}` : ''}.`)
-  }
+  state?: LiveState
+}
+
+const sourceNames = (content: ContentSurface): string[] => isHub(content) ? [...content.names] : [content.name]
+
+function liveState(content: ContentSurface): LiveState | undefined {
+  const mark = (content as { [LIVE]?: LiveMark })[LIVE]
+  if (!mark) return
+  if (mark.state) return mark.state
+  const { options: { ref, maxAge }, cache, loadManifest } = mark
+  const names = sourceNames(content)
   const refs = typeof ref === 'function' ? [{ ref, names }] : names.map(name => ({ ref: ref[name]!, names: [name] }))
   let memory: string | undefined
   // Keep the build's commits out of the driver the servers read.
@@ -90,7 +86,7 @@ export function setupLive(content: ContentSurface, options: LiveOptions, { cache
   const buildCommit = (name: string) => buildCommits.get(name) ?? buildCommits.set(name, loadManifest(name)
     .then(async artifact => artifact ? (await readArtifact<Manifest>(artifact)).ref : undefined)
     .catch(() => undefined)).get(name)!
-  Object.defineProperty(content, LIVE, { value: { refs, maxAge: options.maxAge, failing: new Set(), sharedCache: Boolean(cache && cache.driver), driver, buildCommit, pinned: new Map() } satisfies LiveState })
+  return mark.state = { refs, maxAge, failing: new Set(), sharedCache: Boolean(cache && cache.driver), driver, buildCommit, pinned: new Map() }
 }
 
 /** Return the content pinned to the commits being served. A content that isn't live, or any content in dev, is returned as is. */

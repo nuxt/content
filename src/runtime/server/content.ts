@@ -9,9 +9,9 @@ import footnotes from 'comark/plugins/footnotes'
 import emoji from 'comark/plugins/emoji'
 import binding from 'comark/plugins/binding'
 import { highlight } from '#content/highlight'
-import { CONTENT_BASE_PATH } from '../shared/constants'
-import type { ContentSurface } from '../shared/instances'
-import { setupLive, type LiveOptions } from './live'
+import { CONTENT_BASE_PATH, LIVE } from '../shared/constants'
+import { instancesOf, type ContentSurface } from '../shared/instances'
+import type { LiveMark, LiveOptions } from './live'
 
 export type { ContentSurface }
 export { lastCommit } from './commits'
@@ -133,7 +133,20 @@ export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
   return withLive(createInstance(options.name ?? 'default', options.source, options), options)
 }
 
+/** Check `live` and mark `content` with it. `live.ts` creates its state on the first call, so this file doesn't import it. */
 function withLive(content: ContentSurface, { live, cache }: NuxtContentOptions): ContentSurface {
-  if (live) setupLive(content, live, { cache, loadManifest: name => snapshotLoaders(name).loadManifest() })
+  if (!live) return content
+  const instances = instancesOf(content)
+  // `fs()` and `unstorage()` have no `withRef()`.
+  const unpinnable = instances.filter(instance => typeof instance.getSource()?.withRef !== 'function').map(instance => instance.name)
+  if (unpinnable.length) {
+    throw new Error(`createNuxtContent: \`live\` needs sources that can be pinned to a commit, such as \`forge()\` or a source with \`withRef()\`. ${unpinnable.map(name => `\`${name}\``).join(', ')} can't.`)
+  }
+  const { ref } = live
+  const missing = typeof ref === 'function' ? [] : instances.map(instance => instance.name).filter(name => typeof ref?.[name] !== 'function')
+  if (!ref || missing.length) {
+    throw new Error(`createNuxtContent: \`live.ref\` needs a function returning the commit to serve${missing.length ? `, and has none for ${missing.map(name => `\`${name}\``).join(', ')}` : ''}.`)
+  }
+  Object.defineProperty(content, LIVE, { value: { options: live, cache, loadManifest: name => snapshotLoaders(name).loadManifest() } satisfies LiveMark })
   return content
 }

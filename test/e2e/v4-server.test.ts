@@ -5,6 +5,15 @@ import { describe, it, expect } from 'vitest'
 import { setup, $fetch, createPage, useTestContext } from '@nuxt/test-utils/e2e'
 
 const rootDir = fileURLToPath(new URL('../fixtures/v4-server', import.meta.url))
+/** The server's own files that match `pattern`, without the dependencies Nitro copies next to them. */
+function serverFilesMatching(pattern: RegExp) {
+  const dir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'server')
+  return readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter(file => file.isFile() && file.name.endsWith('.mjs') && !join(file.parentPath, file.name).includes('/node_modules/'))
+    .filter(file => pattern.test(readFileSync(join(file.parentPath, file.name), 'utf8')))
+    .map(file => file.name)
+}
+
 const extension = async () => (await $fetch<{ meta: { extension: string } }>('/__nuxt_content/get/guide')).meta.extension
 
 describe('`compatibilityVersion: 4` on the server, built', async () => {
@@ -19,11 +28,11 @@ describe('`compatibilityVersion: 4` on the server, built', async () => {
   })
 
   it('loads no sqlite', () => {
-    const dir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'server')
-    // The server's own code, without the dependencies Nitro copies next to it.
-    const files = readdirSync(dir, { recursive: true, withFileTypes: true })
-      .filter(file => file.isFile() && file.name.endsWith('.mjs') && !join(file.parentPath, file.name).includes('/node_modules/'))
-    expect(files.filter(file => /sqlite/.test(readFileSync(join(file.parentPath, file.name), 'utf8'))).map(file => file.name)).toEqual([])
+    expect(serverFilesMatching(/sqlite/)).toEqual([])
+  })
+
+  it('bundles no live mode without `live`', () => {
+    expect(serverFilesMatching(/live-commits/)).toEqual([])
   })
 
   it('reads through the server in the browser', async () => {
