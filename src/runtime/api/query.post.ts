@@ -19,8 +19,12 @@ export default defineEventHandler(async (event) => {
 
   try {
     assertSafeQuery(sql, collection)
-  } catch (cause) {
-    throw createError({ status: 400, statusText: 'Invalid query', cause })
+  }
+  catch (cause) {
+    const message = cause instanceof Error && cause.message.startsWith('Invalid query:')
+      ? cause.message
+      : 'Invalid query'
+    throw createError({ status: 400, statusText: 'Invalid query', data: { message }, cause })
   }
 
   const conf = config.content as RuntimeConfig['content']

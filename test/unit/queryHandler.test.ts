@@ -15,7 +15,7 @@ vi.mock('nuxt/server', () => ({
   useRuntimeConfig: () => ({ app: { baseURL: '/' }, content: {} }),
 }))
 
-vi.mock('h3', async (importOriginal) => ({
+vi.mock('h3', async importOriginal => ({
   ...await importOriginal<typeof import('h3')>(),
   getHeader: () => undefined,
   getRouterParam: () => 'test',
@@ -33,12 +33,18 @@ vi.mock('../../src/runtime/internal/database.server', () => ({
 
 describe('query validation responses', () => {
   it('returns 400 for an empty query in the web handler', async () => {
-    await expect(queryHandler({} as Parameters<typeof queryHandler>[0])).rejects.toMatchObject({ status: 400 })
+    await expect(queryHandler({} as Parameters<typeof queryHandler>[0])).rejects.toMatchObject({
+      status: 400,
+      data: { message: 'Invalid query: Query cannot be empty' },
+    })
     expect(loadDatabaseAdapter).not.toHaveBeenCalled()
   })
 
   it('returns 400 for an empty query in the legacy handler', async () => {
-    await expect(legacyQueryHandler({} as Parameters<typeof legacyQueryHandler>[0])).rejects.toMatchObject({ statusCode: 400 })
+    await expect(legacyQueryHandler({} as Parameters<typeof legacyQueryHandler>[0])).rejects.toMatchObject({
+      statusCode: 400,
+      data: { message: 'Invalid query: Query cannot be empty' },
+    })
     expect(loadDatabaseAdapter).not.toHaveBeenCalled()
   })
 })
