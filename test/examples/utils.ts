@@ -19,18 +19,22 @@ export function example(name: string) {
   return {
     rootDir: fileURLToPath(new URL(`../../examples/${name}`, import.meta.url)),
     nuxtConfig: {
-      alias: { '@nuxt/content': moduleEntry },
+      alias: {
+        // Listed first: Vite takes the first alias that matches, and the module's name is a prefix of this one.
+        '@nuxt/content/app': fileURLToPath(new URL('../../src/runtime/app/content.ts', import.meta.url)),
+        '@nuxt/content': moduleEntry,
+      },
     },
   }
 }
 
-// Static artifacts prerendered for hybrid mode. Anything else under
+// Static artifacts the browser instances hydrate from. Anything else under
 // `/__nuxt_content` is the server API answering a query.
 const SNAPSHOT_ARTIFACT = /^\/__nuxt_content\/(?:manifest\.json|(?:manifest|snapshot)\/[^/]+\.json)$/
 
 /**
  * Collect the requests a page sends to the content server API (snapshot and
- * manifest downloads excluded) and to route payloads. In hybrid mode a client
+ * manifest downloads excluded) and to route payloads. With browser instances, a client
  * navigation must answer its queries in the browser, so this stays empty.
  */
 export function trackServerContentRequests(page: Page) {

@@ -10,7 +10,7 @@ import type { RepoRef } from 'forges'
  * @example
  * ```ts
  * const docs = { provider: github(), repo: 'acme/docs', ref: 'main', path: 'content' }
- * createNuxtContent({ mode: 'server-only', source: forge(docs), live: { ref: lastCommit(docs) } })
+ * createNuxtContent({ source: forge(docs), live: { ref: lastCommit(docs) } })
  * ```
  */
 export function lastCommit(options: ForgeSource): () => Promise<string> {

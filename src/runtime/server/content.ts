@@ -1,24 +1,23 @@
-import { comarkContent, contentHub, type CacheArtifact, type ContentOptions, type ContentSource, type AnyComarkContent, type ContentHub } from 'comark-content'
+import { comarkContent, contentHub, type AnyComarkContent, type CacheArtifact, type ContentHub, type ContentOptions, type ContentSource } from 'comark-content'
 import { withSnapshot } from 'comark-content/sources/snapshot'
 import type { ComarkPlugin } from 'comark'
 import toc from 'comark/plugins/toc'
 import titleDescription from 'comark/plugins/title-description'
 import headingLinks from 'comark/plugins/heading-links'
-import { v3ServerPlugins } from '../v3/content-plugins.server'
 import externalLinks from 'comark/plugins/external-links'
+import footnotes from 'comark/plugins/footnotes'
+import emoji from 'comark/plugins/emoji'
+import binding from 'comark/plugins/binding'
 import { highlight } from '#content/highlight'
+import { CONTENT_BASE_PATH } from '../shared/constants'
+import type { ContentSurface } from '../shared/instances'
 import { setupLive, type LiveOptions } from './live'
 
+export type { ContentSurface }
 export { lastCommit } from './commits'
 export { resolveContent, revalidateContent, type ContentRevalidation, type LiveOptions, type LiveRef } from './live'
 
-export type ContentInstance = AnyComarkContent
-// `ContentHub<any>`: a hub over a mutable instance array isn't assignable to the
-// default `ContentHub<readonly AnyComarkContent[]>` (its `query` is invariant in T).
-export type ContentSurface = ContentInstance | ContentHub<any>
-
 interface NuxtContentOptions extends Omit<ContentOptions, 'source' | 'plugins'> {
-  mode: 'server-only' | 'hybrid'
   /**
    * One source for a single Content instance (name defaults to `default`),
    * or a map of named sources composed through `contentHub()`.
@@ -31,7 +30,7 @@ interface NuxtContentOptions extends Omit<ContentOptions, 'source' | 'plugins'> 
    * @default 'default'
    */
   name?: string
-  /** Serve the content at a commit chosen at runtime. Needs `server-only` mode and sources with `withRef()`, such as `forge()`. */
+  /** Serve the content at a commit chosen at runtime. Needs sources with `withRef()`, such as `forge()`. */
   live?: LiveOptions
 }
 
@@ -72,32 +71,23 @@ function wrapSource(source: ContentSource, name: string): ContentSource {
   return withSnapshot(source as Parameters<typeof withSnapshot>[0], loadSnapshot, loadManifest)
 }
 
-function createInstance(
-  name: string,
-  source: ContentSource,
-  options: NuxtContentOptions,
-  sharedPlugins: ContentOptions['plugins'],
-) {
-  const { mode: _mode, sources: _sources, source: _source, name: _name, plugins: _plugins, live: _live, ...rest } = options
+function createInstance(name: string, source: ContentSource, options: NuxtContentOptions) {
+  const { sources: _sources, source: _source, name: _name, live: _live, ...rest } = options
 
   return comarkContent(name, {
     ...rest,
     markdown: withDefaultPlugins(rest.markdown),
-    basePath: '/__nuxt_content',
+    basePath: CONTENT_BASE_PATH,
     source: wrapSource(source, name),
-    plugins: [
-      ...(options.plugins ?? []),
-      ...(sharedPlugins ?? []),
-    ],
   })
 }
 
 /**
  * Append the default Comark plugins (`toc`, configured through
  * `content.build.markdown.toc`, `title-description`, `heading-links`, configured through
- * `content.renderer.anchorLinks`, and `external-links`) and the Shiki plugin configured
- * through `content.build.markdown.highlight`. A plugin the user already
- * registered under the same name is kept instead.
+ * `content.renderer.anchorLinks`, `external-links`, `footnotes`, `emoji` and `binding`)
+ * and the Shiki plugin configured through `content.build.markdown.highlight`. A plugin
+ * the user already registered under the same name is kept instead.
  */
 function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOptions['markdown'] {
   const userPlugins = markdown?.plugins ?? []
@@ -109,37 +99,38 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
     titleDescription(),
     anchorLinks.length ? headingLinks({ tags: anchorLinks }) : undefined,
     externalLinks(),
+    // After `toc` and `heading-links`, so the `Footnotes` heading it appends isn't in the TOC.
+    footnotes(),
+    emoji(),
+    binding(),
     highlight,
   ].filter((plugin): plugin is ComarkPlugin => !!plugin && !userNames.has(plugin.name))
   return { ...markdown, plugins: [...userPlugins, ...defaults] }
 }
 
 /**
- * Create a Nuxt Content surface backed by comark-content.
+ * Create the Nuxt Content of the server, backed by comark-content.
  *
  * Pass a single `source` for one instance, or `sources` for several named
  * instances composed with `contentHub()`. Production cold starts hydrate from
  * the prerendered snapshot via `withSnapshot()`.
  */
 export function createNuxtContent(options: NuxtContentOptions & { sources: Record<string, ContentSource> }): ContentHub<any>
-export function createNuxtContent(options: NuxtContentOptions & { source: ContentSource, sources?: undefined }): ContentInstance
+export function createNuxtContent(options: NuxtContentOptions & { source: ContentSource, sources?: undefined }): AnyComarkContent
+export function createNuxtContent(options: NuxtContentOptions): ContentSurface
 export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
-  // One shared plugin set (and therefore one SQLite database) across every
-  // instance so hub FTS ranks correctly.
-  const sharedPlugins = import.meta.content.compatibilityVersion === 3 ? v3ServerPlugins() : []
-
   if (options.sources && Object.keys(options.sources).length > 0) {
     const instances = Object.entries(options.sources).map(([name, source]) =>
-      createInstance(name, source, options, sharedPlugins),
+      createInstance(name, source, options),
     )
-    return withLive(contentHub(instances, { basePath: '/__nuxt_content' }), options)
+    return withLive(contentHub(instances, { basePath: CONTENT_BASE_PATH }), options)
   }
 
   if (!options.source) {
     throw new Error('createNuxtContent: pass `source` or `sources`.')
   }
 
-  return withLive(createInstance(options.name ?? 'default', options.source, options, sharedPlugins), options)
+  return withLive(createInstance(options.name ?? 'default', options.source, options), options)
 }
 
 function withLive(content: ContentSurface, { live, cache }: NuxtContentOptions): ContentSurface {

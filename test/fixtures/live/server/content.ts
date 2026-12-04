@@ -13,7 +13,6 @@ const cache = process.env.LIVE_CACHE_DIR ? { driver: fileDriver(process.env.LIVE
 const forms = {
   // One function per source, in two repositories.
   sources: () => createNuxtContent({
-    mode: 'server-only',
     sources: { site: forge(site), docs: docsSource },
     cache,
     live: {
@@ -26,25 +25,21 @@ const forms = {
   }),
   // One source, no cache driver, no `maxAge`.
   source: () => createNuxtContent({
-    mode: 'server-only',
     source: docsSource,
     live: { ref: lastCommit(docs) },
   }),
   // One function for two sources of one repository.
   shared: () => createNuxtContent({
-    mode: 'server-only',
     sources: { docs_en: docsSource, docs_fr: forge({ ...docs, path: 'fr', prefix: '/fr' }) },
     cache,
     live: { ref: head('acme/docs'), maxAge: 3600 },
   }),
   // Rejected at setup.
   unpinnable: () => createNuxtContent({
-    mode: 'server-only',
     sources: { site: fs('content', { cwd: import.meta.rootDir }), docs: docsSource },
     live: { ref: head('acme/docs') },
   }),
   missing: () => createNuxtContent({
-    mode: 'server-only',
     sources: { site: forge(site), docs: docsSource },
     live: { ref: { docs: lastCommit(docs) } },
   }),

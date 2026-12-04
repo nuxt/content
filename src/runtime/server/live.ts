@@ -1,8 +1,9 @@
 import { contentHub, readArtifact, type AnyComarkContent, type CacheArtifact, type CacheDriver, type CacheOptions, type ContentHub, type Manifest } from 'comark-content'
+import { LIVE } from '../shared/constants'
+import { isHub, type ContentSurface } from '../shared/instances'
 import { compareManifests, type CommitComparison } from './commits'
 
 type ContentInstance = AnyComarkContent
-type ContentSurface = ContentInstance | ContentHub<any>
 
 /** Return the commit to serve. */
 export type LiveRef = () => string | Promise<string>
@@ -56,12 +57,9 @@ interface LiveState {
   hub?: ContentHub<any>
 }
 
-// Shared with the module, which imports its own copy of this file.
-const LIVE = Symbol.for('nuxt-content:live')
 // Instance names have no `-`, so the key can't collide with theirs.
 const COMMITS_KEY = 'live-commits'
 
-const isHub = (content: ContentSurface): content is ContentHub<any> => Array.isArray((content as ContentHub).names)
 const liveState = (content: ContentSurface) => (content as { [LIVE]?: LiveState })[LIVE]
 const sourceNames = (content: ContentSurface): string[] => isHub(content) ? [...content.names] : [content.name]
 
