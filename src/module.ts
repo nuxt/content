@@ -121,7 +121,7 @@ export default defineNuxtModule<ModuleOptions>({
     setupSnapshots(nuxt, names, !live && !!(projectAppEntry || workerEntry || v3))
     addServerImports({ name: 'content', from: serverEntry })
     addServerImports(['resolveLiveContent', 'revalidateLiveContent'].map(name => ({ name, from: resolve('./runtime/server/live') })))
-    addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
+    addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/${nuxt.options.dev ? 'api.dev' : live ? 'api.live' : 'api'}`) } })
 
     /**
      * App
