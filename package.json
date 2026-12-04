@@ -55,17 +55,17 @@
     "verify": "npm run dev:prepare && npm run prepack && npm run lint && npm run test && npm run typecheck"
   },
   "dependencies": {
-    "@comark/vue": "https://pkg.pr.new/comarkdown/comark/@comark/vue@94d17f5",
+    "@comark/vue": "^0.10.0",
     "@nuxt/kit": "^4.7.0",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
-    "comark": "https://pkg.pr.new/comarkdown/comark/comark@94d17f5",
-    "comark-content": "https://pkg.pr.new/comark-content@5b30207",
+    "comark": "^0.10.0",
+    "comark-content": "^0.7.0",
     "defu": "^6.1.7",
     "forges": "^0.3.2",
     "jiti": "^2.7.0"
   },
   "devDependencies": {
-    "@comark/plugin-shiki": "https://pkg.pr.new/comarkdown/comark/@comark/plugin-shiki@94d17f5",
+    "@comark/plugin-shiki": "^0.10.0",
     "@nuxt/devtools": "^4.2.2",
     "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/module-builder": "^1.0.4",
@@ -83,7 +83,7 @@
     "vue-tsc": "^3.3.14"
   },
   "peerDependencies": {
-    "@comark/plugin-shiki": "^0.9.2",
+    "@comark/plugin-shiki": "^0.10.0",
     "shiki": "^4.6.0"
   },
   "peerDependenciesMeta": {

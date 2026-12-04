@@ -184,16 +184,15 @@ settings:
 overrides:
   '@nuxt/content': link:.
   postcss-merge-rules@9>cssnano-utils: ^8.2.0
-  comark: https://pkg.pr.new/comarkdown/comark/comark@94d17f5
-  comark-content: https://pkg.pr.new/comark-content@5b30207
+  comark: ^0.10.0
 
 importers:
 
   .:
     dependencies:
       '@comark/vue':
-        specifier: https://pkg.pr.new/comarkdown/comark/@comark/vue@94d17f5
-        version: https://pkg.pr.new/comarkdown/comark/@comark/vue@94d17f5(@nuxt/kit@4.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.160.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0)))(@nuxt/schema@4.7.0)(vue@3.5.46(typescript@6.0.3))
+        specifier: ^0.10.0
+        version: 0.10.0(@nuxt/kit@4.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.160.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0)))(@nuxt/schema@4.7.0)(vue@3.5.46(typescript@6.0.3))
       '@nuxt/kit':
         specifier: ^4.7.0
         version: 4.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.160.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0))
@@ -201,11 +200,11 @@ importers:
         specifier: 3.54.1-build1
         version: 3.54.1-build1
       comark:
-        specifier: https://pkg.pr.new/comarkdown/comark/comark@94d17f5
-        version: https://pkg.pr.new/comarkdown/comark/comark@94d17f5
+        specifier: ^0.10.0
+        version: 0.10.0
       comark-content:
-        specifier: https://pkg.pr.new/comark-content@5b30207
-        version: https://pkg.pr.new/comark-content@5b30207(forges@0.3.2)(unstorage@1.17.6(db0@0.3.4))
+        specifier: ^0.7.0
+        version: 0.7.0(forges@0.3.2)(unstorage@1.17.6(db0@0.3.4))
       defu:
         specifier: ^6.1.7
         version: 6.1.7
@@ -217,8 +216,8 @@ importers:
         version: 2.7.0
     devDependencies:
       '@comark/plugin-shiki':
-        specifier: https://pkg.pr.new/comarkdown/comark/@comark/plugin-shiki@94d17f5
-        version: https://pkg.pr.new/comarkdown/comark/@comark/plugin-shiki@94d17f5
+        specifier: ^0.10.0
+        version: 0.10.0
       '@nuxt/devtools':
         specifier: ^4.2.2
         version: 4.2.2(@devframes/agentic@1.4.0)(@devframes/hub-ui@1.4.0(@devframes/hub@1.4.0(@devframes/agentic@1.4.0)(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0))(@devframes/json-render@1.4.0(@devframes/hub@1.4.0(@devframes/agentic@1.4.0)(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0))(devframe@1.4.0))(devframe@1.4.0))(@nuxt/kit@4.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.160.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0)))(cac@7.1.1)(crossws@0.4.17(srvx@1.0.8))(esbuild@0.28.2)(nitropack@2.14.0(acorn@8.19.0)(bare-buffer@3.7.3)(oxc-parser@0.160.0)(rolldown@1.2.19)(srvx@1.0.8)(supports-color@10.2.2)(vite@8.4.0))(rolldown@1.2.19)(rollup@4.68.8)(srvx@1.0.8)(unstorage@1.17.6(db0@0.3.4))(vite@8.4.0)(vue@3.5.46(typescript@6.0.3))
@@ -301,8 +300,8 @@ importers:
         specifier: link:../..
         version: link:../..
       comark-content:
-        specifier: https://pkg.pr.new/comark-content@5b30207
-        version: https://pkg.pr.new/comark-content@5b30207(forges@0.3.2)(unstorage@1.17.6(db0@0.3.4))
+        specifier: ^0.7.0
+        version: 0.7.0(forges@0.3.2)(unstorage@1.17.6(db0@0.3.4))
       nuxt:
         specifier: ^4.7.0
         version: 4.7.0(62a1abbd985dd3599f0ed9d942c3b910)
@@ -563,13 +562,11 @@ packages:
     resolution: {integrity: sha512-RikRlLV2j5QR6Jj5NrJn/CxqZzuWgfya/OuDLng7ZG/ZYQ73drvDGjE0ad8oNk/02/E3W8kQv0hL5LjIK2H0/g==}
     engines: {node: '>=18'}
 
-  '@comark/plugin-shiki@https://pkg.pr.new/comarkdown/comark/@comark/plugin-shiki@94d17f5':
-    resolution: {integrity: sha512-P093XBH1Pgs7GScrTchBqt4vOriXY3RxhrPKxKPk7bthlK4ozRmVNCOjFeEs9zxlgqFhxL23IgldLPIFqWlyAA==, tarball: https://pkg.pr.new/comarkdown/comark/@comark/plugin-shiki@94d17f5}
-    version: 0.9.2
+  '@comark/plugin-shiki@0.10.0':
+    resolution: {integrity: sha512-bq0HLZDkDKKex3zfq8srTCWOVzDA3IPWghBVAuFBPCNq77uKUggwLY8MkZyMPBGiYh26w6hzdBn2Vc6iBxPHIg==}
 
-  '@comark/vue@https://pkg.pr.new/comarkdown/comark/@comark/vue@94d17f5':
-    resolution: {integrity: sha512-ANDdd0CHQl1M4tgPCY4oAZd+tJmWE4CX8XHvhiqugSSGk1/13oxIeFq9vjkOarHRLp5xASwfrb8RxysWCSR9WA==, tarball: https://pkg.pr.new/comarkdown/comark/@comark/vue@94d17f5}
-    version: 0.9.2
+  '@comark/vue@0.10.0':
+    resolution: {integrity: sha512-1YXR+81NPfTVJz0ADlutUf8wn+lZoSMUiFSlYxHI6Cj/EgZ/P0jvXzyGGoM4JsYKDx38bGcz0hnBNmZ6dSymqQ==}
     peerDependencies:
       '@nuxt/kit': ^4.6.3
       '@nuxt/schema': ^4.6.3
@@ -3782,9 +3779,8 @@ packages:
   colortranslator@5.0.0:
     resolution: {integrity: sha512-Z3UPUKasUVDFCDYAjP2fmlVRf1jFHJv1izAmPjiOa0OCIw1W7iC8PZ2GsoDa8uZv+mKyWopxxStT9q05+27h7w==}
 
-  comark-content@https://pkg.pr.new/comark-content@5b30207:
-    resolution: {integrity: sha512-APrrTiR4mjPgnXmJ6mbpgNsLCBYAWA3tnK0H3Ix0VBM9NbSRWO23E67e/iReNWcKmDEroKe2wKvjx/0yGnv3nw==, tarball: https://pkg.pr.new/comark-content@5b30207}
-    version: 0.6.5
+  comark-content@0.7.0:
+    resolution: {integrity: sha512-byyxV/8WnLuk+VlTZxgLCq8qqiz3lAgmemdiUdQCxGCJJaURlki92kJqsNsZrDNZhrwlkWQBDtphC065iiFKsg==}
     hasBin: true
     peerDependencies:
       forges: ^0.3.0
@@ -3795,9 +3791,8 @@ packages:
       unstorage:
         optional: true
 
-  comark@https://pkg.pr.new/comarkdown/comark/comark@94d17f5:
-    resolution: {integrity: sha512-P6ICqJnjdiT1skh58KEVF/VAxaGE7xMOXW0mxPaa3347Gy81RBNErfQueRt7Mzbwhl/Aal3DkA9zQazGFK4buw==, tarball: https://pkg.pr.new/comarkdown/comark/comark@94d17f5}
-    version: 0.9.2
+  comark@0.10.0:
+    resolution: {integrity: sha512-VFA/gKrkBQRDO2cuG4z5a7VtT5Mqi2pHQgXBSGxMYOLOdvbfD6Iitl8St6RfC/rwyXTxfWA/fk6gHlVq2PsQYQ==}
 
   comma-separated-tokens@2.0.3:
     resolution: {integrity: sha512-Fu4hJdvzeylCfQPp9SGWidpzrMs7tTrlu6Vb8XGaRGck8QSNZJJp538Wrb60Lax4fPwR64ViY468OIUTbRlGZg==}
@@ -7141,14 +7136,14 @@ snapshots:
 
   '@colordx/core@7.5.0': {}
 
-  '@comark/plugin-shiki@https://pkg.pr.new/comarkdown/comark/@comark/plugin-shiki@94d17f5':
+  '@comark/plugin-shiki@0.10.0':
     dependencies:
-      comark: https://pkg.pr.new/comarkdown/comark/comark@94d17f5
+      comark: 0.10.0
       shiki: 4.6.0
 
-  '@comark/vue@https://pkg.pr.new/comarkdown/comark/@comark/vue@94d17f5(@nuxt/kit@4.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.160.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0)))(@nuxt/schema@4.7.0)(vue@3.5.46(typescript@6.0.3))':
+  '@comark/vue@0.10.0(@nuxt/kit@4.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.160.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0)))(@nuxt/schema@4.7.0)(vue@3.5.46(typescript@6.0.3))':
     dependencies:
-      comark: https://pkg.pr.new/comarkdown/comark/comark@94d17f5
+      comark: 0.10.0
       vue: 3.5.46(typescript@6.0.3)
     optionalDependencies:
       '@nuxt/kit': 4.7.0(@nuxt/schema@4.7.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.160.0)(rolldown@1.2.19)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.68.8)(vite@8.4.0))
@@ -10482,9 +10477,9 @@ snapshots:
 
   colortranslator@5.0.0: {}
 
-  comark-content@https://pkg.pr.new/comark-content@5b30207(forges@0.3.2)(unstorage@1.17.6(db0@0.3.4)):
+  comark-content@0.7.0(forges@0.3.2)(unstorage@1.17.6(db0@0.3.4)):
     dependencies:
-      comark: https://pkg.pr.new/comarkdown/comark/comark@94d17f5
+      comark: 0.10.0
       hookable: 6.1.2
       pathe: 2.0.3
       picomatch: 4.0.7
@@ -10493,7 +10488,7 @@ snapshots:
       forges: 0.3.2
       unstorage: 1.17.6(db0@0.3.4)
 
-  comark@https://pkg.pr.new/comarkdown/comark/comark@94d17f5:
+  comark@0.10.0:
     dependencies:
       character-entities: 2.0.2
       character-entities-legacy: 3.0.0
