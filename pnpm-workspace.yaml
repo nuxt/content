@@ -1,6 +1,7 @@
 packages:
   - ./
   - playground
+  - docs
   - examples/*
 
 overrides:
@@ -10,6 +11,12 @@ overrides:
   # postcss-merge-rules@9.1 uses `sameContainer`, added in cssnano-utils@8.2.0, but declares ^8.1.0
   "postcss-merge-rules@9>cssnano-utils": ^8.2.0
   comark: ^0.10.0
+  "@comark/vue": ^0.10.0
+  # Pulled in by Docus; 0.8.3 rejects Content v4 (benjamincanac/nuxt-agent-discovery#61)
+  nuxt-agent-discovery: "https://pkg.pr.new/benjamincanac/nuxt-agent-discovery@584d145"
+
+# The `nuxt-agent-discovery` override above is a URL, which pnpm blocks below the top level. Remove both once it is released.
+blockExoticSubdeps: false
 
 allowBuilds:
   "@parcel/watcher": false
@@ -27,6 +34,7 @@ minimumReleaseAgeExclude:
   - "@nuxt/vite-server@4.6.0 || 4.7.0"
   - nuxt@4.6.0 || 4.7.0
   - cssnano-utils@8.2.0
+
   - "@comark/vue@0.9.1 || 0.10.0"
   - "@comark/plugin-shiki@0.10.0"
   - comark@0.9.1 || 0.10.0

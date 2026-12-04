@@ -1,0 +1,13 @@
+{
+  "name": "content-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build"
+  },
+  "dependencies": {
+    "docus": "https://pkg.pr.new/docus@b3a760a",
+    "nuxt": "^4.7.0"
+  }
+}

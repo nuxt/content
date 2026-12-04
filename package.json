@@ -23,6 +23,7 @@
       "import": "./dist/module.mjs"
     },
     "./v3": "./dist/runtime/v3/index.js",
+
     "./v3/server": "./dist/runtime/v3/server/composables.js",
     "./app": "./dist/runtime/app/content.js",
     "./worker": "./dist/runtime/app/worker/index.js",
@@ -45,6 +46,7 @@
     "dev": "npm run dev:prepare && nuxt dev playground",
     "dev:build": "nuxt build playground",
     "dev:prepare": "nuxt-module-build build --stub && nuxt-module-build prepare && nuxt prepare playground",
+    "docs:build": "nuxt-module-build build && nuxt build docs",
     "release": "npm run lint && npm run test && npm run prepack && changelogen --release && npm publish && git push --follow-tags",
     "lint": "eslint .",
     "test": "vitest run",
@@ -58,6 +60,7 @@
     "@comark/vue": "^0.10.0",
     "@nuxt/kit": "^4.7.0",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
+
     "comark": "^0.10.0",
     "comark-content": "^0.7.0",
     "defu": "^6.1.7",
