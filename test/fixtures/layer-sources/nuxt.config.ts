@@ -7,7 +7,6 @@ export default defineNuxtConfig({
   ],
   content: {
     compatibilityVersion: 4,
-    mode: 'server-only',
   },
   nitro: {
     // Vercel Build Output: public files go to the CDN, everything else to one function.

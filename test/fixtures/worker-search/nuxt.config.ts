@@ -10,7 +10,6 @@ export default defineNuxtConfig({
   imports: { transform: { exclude: [/[\\/]src[\\/]runtime[\\/]/] } },
   content: {
     compatibilityVersion: 4,
-    mode: 'server-only',
   },
   nitro: {
     // Only `.output/public`, served without a server.

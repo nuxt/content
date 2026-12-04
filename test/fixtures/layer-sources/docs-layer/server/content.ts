@@ -28,7 +28,6 @@ const schema: JsonSchema = {
 }
 
 export const content = createNuxtContent({
-  mode: 'server-only',
   name: 'content',
   source: fs('content', { cwd, exclude, schema }),
   plugins: [yaml(), json()],

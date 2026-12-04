@@ -23,9 +23,10 @@
       "import": "./dist/module.mjs"
     },
     "./v3": "./dist/runtime/v3/index.js",
-    "./v3/server": "./dist/runtime/v3/composables.server.js",
-    "./app": "./dist/runtime/client-content/app.js",
-    "./worker": "./dist/runtime/client-content/worker/index.js",
+
+    "./v3/server": "./dist/runtime/v3/server/composables.js",
+    "./app": "./dist/runtime/app/content.js",
+    "./worker": "./dist/runtime/app/worker/index.js",
     "./utils": "./dist/runtime/utils/index.js",
     "./server": "./dist/runtime/server/content.js"
   },
@@ -49,22 +50,25 @@
     "release": "npm run lint && npm run test && npm run prepack && changelogen --release && npm publish && git push --follow-tags",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:unit": "vitest run test/unit",
     "test:watch": "vitest watch",
     "test:types": "vue-tsc --noEmit && cd playground && vue-tsc --noEmit",
     "typecheck": "npm run dev:prepare && nuxt prepare examples/v3-multi-source && nuxt prepare examples/v3-layers && vue-tsc --noEmit && vue-tsc --noEmit -p playground && vue-tsc --noEmit -p examples/v3-multi-source && vue-tsc --noEmit -p examples/v3-layers",
     "verify": "npm run dev:prepare && npm run prepack && npm run lint && npm run test && npm run typecheck"
   },
   "dependencies": {
-    "@comark/vue": "https://pkg.pr.new/@comark/vue@ff4661d",
+    "@comark/vue": "^0.10.0",
     "@nuxt/kit": "^4.7.0",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
-    "comark": "https://pkg.pr.new/comark@ff4661d",
-    "comark-content": "^0.6.4",
+
+    "comark": "^0.10.0",
+    "comark-content": "^0.7.0",
     "defu": "^6.1.7",
     "forges": "^0.3.2",
     "jiti": "^2.7.0"
   },
   "devDependencies": {
+    "@comark/plugin-shiki": "^0.10.0",
     "@nuxt/devtools": "^4.2.2",
     "@nuxt/eslint-config": "^1.17.0",
     "@nuxt/module-builder": "^1.0.4",
@@ -82,9 +86,13 @@
     "vue-tsc": "^3.3.14"
   },
   "peerDependencies": {
-    "shiki": "^4.3.1"
+    "@comark/plugin-shiki": "^0.10.0",
+    "shiki": "^4.6.0"
   },
   "peerDependenciesMeta": {
+    "@comark/plugin-shiki": {
+      "optional": true
+    },
     "shiki": {
       "optional": true
     }

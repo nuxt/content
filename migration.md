@@ -50,7 +50,6 @@ import fs from 'comark-content/sources/fs'
 import media from 'comark-content/plugins/media'
 
 export const content = createNuxtContent({
-  mode: 'hybrid',
   // single source
   name: 'content',
   source: fs('content', { cwd: import.meta.rootDir }),
@@ -59,7 +58,6 @@ export const content = createNuxtContent({
 
 // or several named sources → contentHub under the hood
 export const content = createNuxtContent({
-  mode: 'hybrid',
   sources: {
     docs: fs('content/docs', { cwd: import.meta.rootDir, prefix: '/docs' }),
     blog: fs('content/blog', { cwd: import.meta.rootDir, prefix: '/blog' }),
@@ -77,7 +75,22 @@ A layer's `server/content.ts` is used when the project has none: the project's f
 
 ## App config
 
-Plugins passed to `server/content.ts` only run on the server. In hybrid mode, the browser has its own content instance, loaded from the prerendered snapshot. With `compatibilityVersion: 4`, add plugins to it in `app/content.ts`:
+With `compatibilityVersion: 4`, the app reads content through the server: in the browser, `content.get()` requests the `/__nuxt_content` API. On a page prerendered with `nuxt generate`, a read inside `useAsyncData` doesn't request it on client-side navigation, because Nuxt loads the prerendered payload. A read outside `useAsyncData`, such as in `onMounted`, still requests the API, which a static host can't answer.
+
+### Read content in the browser
+
+A single-page app (`ssr: false`) on a static host has no server to request. To read content in the browser, create the `content` the app reads in `app/content.ts`:
+
+```ts
+// app/content.ts
+import { createNuxtContent } from '@nuxt/content/app'
+
+export const content = createNuxtContent()
+```
+
+The auto-imported `content` is then this one. In the browser, it reads its own content instances, which load the snapshots prerendered at build time. With an `app/content.ts`, the module publishes these snapshots under `/__nuxt_content/`. Without one, they stay in the server assets and aren't published.
+
+Plugins passed to `server/content.ts` only run on the server. Pass the plugins of the browser instances to `createNuxtContent()`:
 
 ```ts
 // app/content.ts
@@ -90,7 +103,50 @@ export const content = createNuxtContent({
 })
 ```
 
-The `content` it exports is the one the auto-imported `content` reads. In server-only mode the browser reads through the server, and the v3 compatibility layer creates its own browser instance, so `app/content.ts` isn't used in either case.
+With `compatibilityVersion: 3`, the compatibility layer creates its own browser instances, as v3 did, so `app/content.ts` isn't used.
+
+A layer can ship `app/content.ts`. When the project has its own, the project's file wins.
+
+### Search in a web worker
+
+v3's `queryCollectionSearchSections()` and `useSearchCollection()` ran in the browser. With `compatibilityVersion: 4`, declare the instances to search in `app/content.worker.ts`. They run in a web worker, which loads the prerendered snapshots, so search works on a static host:
+
+```ts
+// app/content.worker.ts
+import { createNuxtContentWorker, sqliteFullTextSearch, sqliteWasm } from '@nuxt/content/worker'
+
+export default createNuxtContentWorker({
+  // One database for every instance, so a search ranks them together.
+  plugins: [sqliteFullTextSearch({ database: sqliteWasm() })],
+})
+```
+
+The module only evaluates this file in the worker, so sqlite-wasm stays out of the app's bundle. Read the worker with the auto-imported `useNuxtContentWorker()`:
+
+```vue
+<script setup lang="ts">
+const { locale } = useI18n()
+// The instances to load: here, one per locale.
+const { status, warmup, search } = useNuxtContentWorker({ instances: () => [`docs_${locale.value}`] })
+
+// Load the snapshots once the page is ready, so the first search is fast.
+onNuxtReady(warmup)
+</script>
+
+<template>
+  <UContentSearch :search="search" :search-status="status" />
+</template>
+```
+
+`status` is `idle`, `loading`, `ready`, or `error`. When `instances` changes, the worker loads the new instances. `get()` and `list()` read the same instances. With an `app/content.worker.ts`, the module publishes the snapshots under `/__nuxt_content/`, as it does for `app/content.ts`. A layer can ship this file too.
+
+### The `mode` option is removed
+
+`content.mode` and the `mode` option of `createNuxtContent()` no longer exist. Remove them from `nuxt.config.ts` and `server/content.ts`:
+
+- `mode: 'server-only'` is the behavior with `compatibilityVersion: 4`.
+- `mode: 'hybrid'` with `compatibilityVersion: 4` becomes an `app/content.ts`, as shown in "Read content in the browser."
+- With `compatibilityVersion: 3`, the browser always reads its own instances, and the snapshots are always published.
 
 ## Code highlighting
 
@@ -137,13 +193,14 @@ import fs from 'comark-content/sources/fs'
 import toc from 'comark/plugins/toc'
 
 export const content = createNuxtContent({
-  mode: 'hybrid',
   source: fs('content', { cwd: import.meta.rootDir }),
   markdown: {
     plugins: [toc({ depth: 3 })],
   },
 })
 ```
+
+The `footnotes`, `emoji` and `binding` plugins are registered too, so `[^1]` footnotes, `:rocket:` shortcodes and `{{ }}` bindings render. Bindings use Comark's namespaced paths: replace v3's `{{ $doc.title }}` with `{{ frontmatter.title }}`, and values from the `data` prop with `{{ data.name }}`.
 
 With Nuxt UI, `heading-links` isn't registered: Nuxt UI's `Prose*` heading components add the links themselves, as in v3, and both would nest a link inside another. `content.renderer.anchorLinks` still picks the levels, through `runtimeConfig.public.mdc.headings.anchorLinks`, which Nuxt UI reads. If your own `ProseH2` (or `H2`) component adds a link, set `content.renderer.anchorLinks` to `false`:
 
