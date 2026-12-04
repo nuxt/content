@@ -12,7 +12,7 @@ import { resolveTocOptions } from './build/toc'
 import { setupTypes } from './build/typegen'
 import { setupV3, warnIgnoredContentConfigs } from './build/v3'
 import { setupWorker } from './build/worker'
-import { CONTENT_BASE_PATH, DEV_BASE_PATH } from './runtime/shared/constants'
+import { CONTENT_BASE_PATH, DEV_BASE_PATH, LIVE } from './runtime/shared/constants'
 import { instancesOf } from './runtime/shared/instances'
 import type { ModuleOptions } from './types'
 
@@ -61,6 +61,7 @@ export default defineNuxtModule<ModuleOptions>({
     const defines = {
       'import.meta.rootDir': nuxt.options.rootDir,
       'import.meta.content.compatibilityVersion': options.compatibilityVersion,
+      'import.meta.content.buildId': nuxt.options.buildId,
       'import.meta.content.highlight': highlight,
       'import.meta.content.toc': toc,
       'import.meta.content.anchorLinks': anchorLinks,
@@ -94,10 +95,18 @@ export default defineNuxtModule<ModuleOptions>({
      * Server
      */
     const imported = await importContent(serverEntry, {
-      defines,
+      defines: { ...defines, 'import.meta.dev': nuxt.options.dev },
+      // The app's aliases first, so the module's own win.
       // `#content/highlight` is a Nitro template: the module process loads any bundled Shiki theme and language by name instead.
-      alias: { ...alias, '#content/highlight': resolve('./runtime/server/highlight/node') },
+      alias: { ...nuxt.options.alias, ...alias, '#content/highlight': resolve('./runtime/server/highlight/node') },
     })
+    const live = LIVE in imported
+    // The browser instances of `app/content.ts` and v3 read the build snapshot, which a live server moves past.
+    if (live && (projectAppEntry || v3)) {
+      throw new Error(v3
+        ? 'A `live` content needs `content.compatibilityVersion: 4`: with 3, the browser reads the snapshot written at build.'
+        : 'A `live` content can\'t be used with `app/content.ts`: its browser instance reads the snapshot written at build.')
+    }
     // The module's own instance, so the dev base path and plugins don't mutate the one Nitro imports.
     const content = cloneContent(imported, {
       basePath: DEV_BASE_PATH + CONTENT_BASE_PATH,
@@ -105,11 +114,13 @@ export default defineNuxtModule<ModuleOptions>({
     })
     const names = instancesOf(content).map(instance => instance.name)
     // A build reads every document once, shared by the types and components templates.
-    const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
+    // Skip a live content: its documents are only known at runtime.
+    const readContent = !live && !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
-    // Published only when the browser hydrates instances from them.
-    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3))
+    // Published only when the browser hydrates instances from them. A live content publishes none: they would stay at the build's commit.
+    setupSnapshots(nuxt, names, !live && !!(projectAppEntry || workerEntry || v3))
     addServerImports({ name: 'content', from: serverEntry })
+    addServerImports(['resolveLiveContent', 'revalidateLiveContent'].map(name => ({ name, from: resolve('./runtime/server/live') })))
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
     /**
@@ -139,7 +150,7 @@ export default defineNuxtModule<ModuleOptions>({
       hmrPlugin: resolve('./runtime/app/plugins/hmr.client'),
       watchPlugin: resolve('./runtime/server/plugins/watch.dev'),
     })
-    setupTypes(nuxt, content, { readContent, ...v3?.typegen })
+    setupTypes(nuxt, content, { readContent, live, ...v3?.typegen })
     if (!nuxt.options._prepare && 'media' in content && content.media) {
       setupMedia(nuxt, content, resolve('./runtime/server/handlers/media'))
     }

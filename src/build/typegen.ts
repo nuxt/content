@@ -17,6 +17,8 @@ export interface TypegenOptions {
   hooks?: (hooks: AnyComarkContent['hooks']) => AnyComarkContent['hooks']
   /** Members added to the type of `import.meta.content`, for values only this build defines. */
   contentMeta?: string
+  /** Type a live content from its declared schemas, so `nuxi prepare` needs no network. */
+  live?: boolean
 }
 
 /** Register the module's type templates and the `ContentRegistry` augmentation generated from `content`. */
@@ -40,12 +42,17 @@ export function setupTypes(nuxt: Nuxt, content: ContentSurface, options: Typegen
  * Generate the `ContentRegistry` augmentation.
  * An unreadable source, such as a layer's missing `content/`, falls back to its declared schema instead of dropping every type.
  */
-async function generateContentTypes(content: ContentSurface, { readContent, declaredSchema, hooks: wrapHooks = hooks => hooks }: TypegenOptions): Promise<string> {
+async function generateContentTypes(content: ContentSurface, { readContent, declaredSchema, hooks: wrapHooks = hooks => hooks, live }: TypegenOptions): Promise<string> {
   const reads = await readContent?.()
   const instances = await Promise.all(instancesOf(content).map(async (instance) => {
     let manifest: Manifest
     try {
-      if (reads) {
+      if (live) {
+        // No declared schema means no generated type.
+        const schema = (instance.getSource() as { schema?: JsonSchema } | undefined)?.schema
+        manifest = { sources: [instance.name], items: {}, time: 0, schemas: schema ? { [instance.name]: schema } : {} }
+      }
+      else if (reads) {
         manifest = (await reads.get(instance.name)!).manifest
       }
       else {
@@ -98,6 +105,8 @@ readonly rootDir: string
 readonly content: {
 /** Resolved \`content.compatibilityVersion\`. With \`3\`, v3 query/search composables are enabled and sql-query + FTS plugins are injected into the Content instance. */
 readonly compatibilityVersion: 3 | 4
+/** The app's \`buildId\`, in server code. */
+readonly buildId: string
 /** Names of the content instances, defined for \`app/content.ts\` and \`app/content.worker.ts\` in the app build. */
 readonly sources: string[]
 ${contentMeta}/** Resolved \`content.build.markdown.highlight\` options, \`false\` when highlighting is disabled. */

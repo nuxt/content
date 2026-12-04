@@ -1,4 +1,4 @@
-import { comarkContent, contentHub, type CacheArtifact, type ContentOptions, type ContentSource } from 'comark-content'
+import { comarkContent, contentHub, type AnyComarkContent, type CacheArtifact, type ContentHub, type ContentOptions, type ContentSource } from 'comark-content'
 import { withSnapshot } from 'comark-content/sources/snapshot'
 import type { ComarkPlugin } from 'comark'
 import toc from 'comark/plugins/toc'
@@ -11,8 +11,11 @@ import binding from 'comark/plugins/binding'
 import { highlight } from '#content/highlight'
 import { CONTENT_BASE_PATH } from '../shared/constants'
 import type { ContentSurface } from '../shared/instances'
+import { setupLive, type LiveOptions } from './live'
 
 export type { ContentSurface }
+export { lastCommit } from './commits'
+export { resolveLiveContent, revalidateLiveContent, type ContentRevalidation, type LiveOptions, type LiveRef } from './live'
 
 interface NuxtContentOptions extends Omit<ContentOptions, 'source' | 'plugins'> {
   /**
@@ -27,6 +30,8 @@ interface NuxtContentOptions extends Omit<ContentOptions, 'source' | 'plugins'> 
    * @default 'default'
    */
   name?: string
+  /** Serve the content at a commit chosen at runtime. Needs sources with `withRef()`, such as `forge()`. */
+  live?: LiveOptions
 }
 
 function snapshotLoaders(name: string) {
@@ -67,7 +72,7 @@ function wrapSource(source: ContentSource, name: string): ContentSource {
 }
 
 function createInstance(name: string, source: ContentSource, options: NuxtContentOptions) {
-  const { sources: _sources, source: _source, name: _name, ...rest } = options
+  const { sources: _sources, source: _source, name: _name, live: _live, ...rest } = options
 
   return comarkContent(name, {
     ...rest,
@@ -110,17 +115,25 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
  * instances composed with `contentHub()`. Production cold starts hydrate from
  * the prerendered snapshot via `withSnapshot()`.
  */
+export function createNuxtContent(options: NuxtContentOptions & { sources: Record<string, ContentSource> }): ContentHub<any>
+export function createNuxtContent(options: NuxtContentOptions & { source: ContentSource, sources?: undefined }): AnyComarkContent
+export function createNuxtContent(options: NuxtContentOptions): ContentSurface
 export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
   if (options.sources && Object.keys(options.sources).length > 0) {
     const instances = Object.entries(options.sources).map(([name, source]) =>
       createInstance(name, source, options),
     )
-    return contentHub(instances, { basePath: CONTENT_BASE_PATH })
+    return withLive(contentHub(instances, { basePath: CONTENT_BASE_PATH }), options)
   }
 
   if (!options.source) {
     throw new Error('createNuxtContent: pass `source` or `sources`.')
   }
 
-  return createInstance(options.name ?? 'default', options.source, options)
+  return withLive(createInstance(options.name ?? 'default', options.source, options), options)
+}
+
+function withLive(content: ContentSurface, { live, cache }: NuxtContentOptions): ContentSurface {
+  if (live) setupLive(content, live, { cache, loadManifest: name => snapshotLoaders(name).loadManifest() })
+  return content
 }
