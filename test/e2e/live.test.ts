@@ -59,7 +59,7 @@ describe('live content, with a source per repository', async () => {
     })
   })
 
-  it('moves the sources whose function answered when another fails in `revalidateContent()`, which then throws', { timeout: 20_000 }, async () => {
+  it('moves the sources whose function answered when another fails in `revalidateLiveContent()`, which then throws', { timeout: 20_000 }, async () => {
     const server = await start()
     expect(await title(server, '/')).toBe('Home at s1')
     await push(server, 'acme/site', 's2', false)

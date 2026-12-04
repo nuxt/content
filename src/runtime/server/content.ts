@@ -15,7 +15,7 @@ import { setupLive, type LiveOptions } from './live'
 
 export type { ContentSurface }
 export { lastCommit } from './commits'
-export { resolveContent, revalidateContent, type ContentRevalidation, type LiveOptions, type LiveRef } from './live'
+export { resolveLiveContent, revalidateLiveContent, type ContentRevalidation, type LiveOptions, type LiveRef } from './live'
 
 interface NuxtContentOptions extends Omit<ContentOptions, 'source' | 'plugins'> {
   /**

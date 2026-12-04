@@ -2,7 +2,7 @@ import { createNuxtContent as createContent } from '../../server/content'
 import { serverPlugins } from './content-plugins'
 
 export type { ContentSurface } from '../../shared/instances'
-export { lastCommit, resolveContent, revalidateContent, type ContentRevalidation, type LiveOptions, type LiveRef } from '../../server/content'
+export { lastCommit, resolveLiveContent, revalidateLiveContent, type ContentRevalidation, type LiveOptions, type LiveRef } from '../../server/content'
 
 /**
  * `@nuxt/content/server` with `compatibilityVersion: 3`: `createNuxtContent()`, plus the plugins the `queryCollection*` composables need.

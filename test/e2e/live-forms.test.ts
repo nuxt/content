@@ -19,7 +19,7 @@ describe('live content, with one source', async () => {
   await setup({ rootDir: liveFixtureDir, server: false })
   const start = useLiveServers({ LIVE_FORM: 'source', LIVE_CACHE_DIR: '' })
 
-  it('returns the result of its source from `revalidateContent()`', { timeout: 20_000 }, async () => {
+  it('returns the result of its source from `revalidateLiveContent()`', { timeout: 20_000 }, async () => {
     const server = await start()
     expect(await title(server, '/docs')).toBe('Docs at d1')
     expect(await push(server, 'acme/docs', 'c2')).toEqual({ from: 'd1', to: 'd1', changed: [], removed: [], navigation: false })

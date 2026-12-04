@@ -6,7 +6,7 @@ const served: Record<string, AnyComarkContent[]> = {}
 
 // Return every instance each source was served from, with its status now.
 export default defineEventHandler(async () => {
-  const resolved = await resolveContent(content)
+  const resolved = await resolveLiveContent(content)
   for (const instance of 'instances' in resolved ? resolved.instances as AnyComarkContent[] : [resolved]) {
     const instances = served[instance.name] ||= []
     if (!instances.includes(instance)) instances.push(instance)

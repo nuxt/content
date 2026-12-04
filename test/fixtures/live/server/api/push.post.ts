@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   heads[repo] = head
   if (!revalidate) return {}
   try {
-    return await revalidateContent(content)
+    return await revalidateLiveContent(content)
   }
   catch (error) {
     setResponseStatus(event, 500)

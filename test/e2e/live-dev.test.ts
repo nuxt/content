@@ -17,9 +17,9 @@ describe('live content in dev', async () => {
     expect((await $fetch<{ asked: string[] }>('/api/forge')).asked.filter(request => /^(?:head|commits) /.test(request))).toEqual([])
   })
 
-  it('fails `revalidateContent()`: there is no commit to move', { timeout: 30_000 }, async () => {
+  it('fails `revalidateLiveContent()`: there is no commit to move', { timeout: 30_000 }, async () => {
     const response = await fetch('/api/push', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ repo: 'acme/docs', head: 'd3' }) })
     expect(response.status).toBe(500)
-    expect((await response.json()).error).toMatch(/^revalidateContent: in dev/)
+    expect((await response.json()).error).toMatch(/^revalidateLiveContent: in dev/)
   })
 })

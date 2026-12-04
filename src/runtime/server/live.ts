@@ -15,7 +15,7 @@ export interface LiveOptions {
   maxAge?: number
 }
 
-/** What changed in a source, from `revalidateContent()`. */
+/** What changed in a source, from `revalidateLiveContent()`. */
 export interface ContentRevalidation extends CommitComparison {
   /** Commit served before, `null` when none was stored. */
   from: string | null
@@ -94,7 +94,7 @@ export function setupLive(content: ContentSurface, options: LiveOptions, { cache
 }
 
 /** Return the content pinned to the commits being served. A content that isn't live, or any content in dev, is returned as is. */
-export async function resolveContent<T extends ContentSurface>(content: T): Promise<T> {
+export async function resolveLiveContent<T extends ContentSurface>(content: T): Promise<T> {
   const state = liveState(content)
   if (!state || import.meta.dev) return content
   return contentAt(content, state, await servedCommits(content, state)) as T
@@ -132,18 +132,18 @@ async function servedCommits(content: ContentSurface, state: LiveState): Promise
  * Returns one result for a `source`, or one per source whose commit moved for `sources`.
  * Throws when a function failed, after storing the commits of the others.
  */
-export async function revalidateContent(content: ContentInstance): Promise<ContentRevalidation>
-export async function revalidateContent(content: ContentHub<any>): Promise<Record<string, ContentRevalidation>>
-export async function revalidateContent(content: ContentSurface): Promise<ContentRevalidation | Record<string, ContentRevalidation>>
-export async function revalidateContent(content: ContentSurface): Promise<ContentRevalidation | Record<string, ContentRevalidation>> {
+export async function revalidateLiveContent(content: ContentInstance): Promise<ContentRevalidation>
+export async function revalidateLiveContent(content: ContentHub<any>): Promise<Record<string, ContentRevalidation>>
+export async function revalidateLiveContent(content: ContentSurface): Promise<ContentRevalidation | Record<string, ContentRevalidation>>
+export async function revalidateLiveContent(content: ContentSurface): Promise<ContentRevalidation | Record<string, ContentRevalidation>> {
   const state = liveState(content)
-  if (!state) throw new Error('revalidateContent: this content has no `live` option.')
-  if (import.meta.dev) throw new Error('revalidateContent: in dev, a live content is read from its source as it is. There is no commit to move.')
+  if (!state) throw new Error('revalidateLiveContent: this content has no `live` option.')
+  if (import.meta.dev) throw new Error('revalidateLiveContent: in dev, a live content is read from its source as it is. There is no commit to move.')
 
   const stored = await readCommits(state)
   const { commits, failed } = await askCommits(state, stored)
   if (failed.length) {
-    throw new Error(`revalidateContent: the \`live.ref\` function of ${failed.map(({ names }) => names.map(name => `\`${name}\``).join(', ')).join(', ')} failed: ${failed.map(({ error }) => error.message).join(' ')}`, { cause: failed[0]!.error })
+    throw new Error(`revalidateLiveContent: the \`live.ref\` function of ${failed.map(({ names }) => names.map(name => `\`${name}\``).join(', ')).join(', ')} failed: ${failed.map(({ error }) => error.message).join(' ')}`, { cause: failed[0]!.error })
   }
   const next = contentAt(content, state, commits)
 

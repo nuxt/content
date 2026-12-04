@@ -120,7 +120,7 @@ export default defineNuxtModule<ModuleOptions>({
     // Published only when the browser hydrates instances from them. A live content publishes none: they would stay at the build's commit.
     setupSnapshots(nuxt, names, !live && !!(projectAppEntry || workerEntry || v3))
     addServerImports({ name: 'content', from: serverEntry })
-    addServerImports(['resolveContent', 'revalidateContent'].map(name => ({ name, from: resolve('./runtime/server/live') })))
+    addServerImports(['resolveLiveContent', 'revalidateLiveContent'].map(name => ({ name, from: resolve('./runtime/server/live') })))
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
     /**

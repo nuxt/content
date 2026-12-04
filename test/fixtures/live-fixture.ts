@@ -34,7 +34,7 @@ export async function json<T>(server: LiveServer, path: string, init?: RequestIn
 /** Return the first heading of the document at `path`. */
 export const title = async (server: LiveServer, path: string) => JSON.stringify(await json(server, `/__nuxt_content/get${path}`)).match(/(?:Home|Docs) at \w+/)?.[0]
 
-/** Move the head of `repo`, then call `revalidateContent()` unless `revalidate` is false. */
+/** Move the head of `repo`, then call `revalidateLiveContent()` unless `revalidate` is false. */
 export const push = <T = Record<string, unknown>>(server: LiveServer, repo: string, head: string, revalidate = true) =>
   json<T>(server, '/api/push', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ repo, head, revalidate }) })
 
