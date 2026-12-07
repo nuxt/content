@@ -1,4 +1,4 @@
-import { comarkContent, contentHub, type CacheArtifact, type ContentOptions, type ContentSource } from 'comark-content'
+import { comarkContent, contentHub, type AnyComarkContent, type CacheArtifact, type ContentHub, type ContentOptions, type ContentSource, type Source } from 'comark-content'
 import { withSnapshot } from 'comark-content/sources/snapshot'
 import type { ComarkPlugin } from 'comark'
 import toc from 'comark/plugins/toc'
@@ -71,6 +71,8 @@ function createInstance(name: string, source: ContentSource, options: NuxtConten
 
   return comarkContent(name, {
     ...rest,
+    // A source following a branch stores the commit it serves in the cache driver: the build leaves it to the servers.
+    cache: import.meta.prerender && (source as Source).resolveRef ? undefined : rest.cache,
     markdown: withDefaultPlugins(rest.markdown),
     basePath: CONTENT_BASE_PATH,
     source: wrapSource(source, name),
@@ -110,6 +112,9 @@ function withDefaultPlugins(markdown: ContentOptions['markdown']): ContentOption
  * instances composed with `contentHub()`. Production cold starts hydrate from
  * the prerendered snapshot via `withSnapshot()`.
  */
+export function createNuxtContent(options: NuxtContentOptions & { sources: Record<string, ContentSource> }): ContentHub<any>
+export function createNuxtContent(options: NuxtContentOptions & { source: ContentSource, sources?: undefined }): AnyComarkContent
+export function createNuxtContent(options: NuxtContentOptions): ContentSurface
 export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
   if (options.sources && Object.keys(options.sources).length > 0) {
     const instances = Object.entries(options.sources).map(([name, source]) =>

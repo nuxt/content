@@ -62,7 +62,7 @@
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
 
     "comark": "^0.10.0",
-    "comark-content": "^0.7.0",
+    "comark-content": "https://pkg.pr.new/comark-content@1724e0a",
     "defu": "^6.1.7",
     "forges": "^0.3.2",
     "jiti": "^2.7.0"

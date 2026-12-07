@@ -94,9 +94,10 @@ export default defineNuxtModule<ModuleOptions>({
      * Server
      */
     const imported = await importContent(serverEntry, {
-      defines,
+      defines: { ...defines, 'import.meta.dev': nuxt.options.dev },
+      // The app's aliases first, so the module's own win.
       // `#content/highlight` is a Nitro template: the module process loads any bundled Shiki theme and language by name instead.
-      alias: { ...alias, '#content/highlight': resolve('./runtime/server/highlight/node') },
+      alias: { ...nuxt.options.alias, ...alias, '#content/highlight': resolve('./runtime/server/highlight/node') },
     })
     // The module's own instance, so the dev base path and plugins don't mutate the one Nitro imports.
     const content = cloneContent(imported, {
@@ -104,11 +105,17 @@ export default defineNuxtModule<ModuleOptions>({
       plugins: v3?.modulePlugins(imported) ?? [],
     })
     const names = instancesOf(content).map(instance => instance.name)
+    // A source following a branch, such as `forge({ ref: lastCommit('main') })`: its documents are only known on the servers.
+    const following = instancesOf(content).find(instance => instance.getSource()?.resolveRef)?.name
+    // The browser instances of `app/content.ts` and v3 read the build snapshot, which the servers move past.
+    if (following && (projectAppEntry || v3)) {
+      throw new Error(`\`${following}\` follows a branch, which needs ${v3 ? '`content.compatibilityVersion: 4`: with 3' : 'no `app/content.ts`: with it'}, the browser reads the snapshot written at build.`)
+    }
     // A build reads every document once, shared by the types and components templates.
-    const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
+    const readContent = !following && !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
-    // Published only when the browser hydrates instances from them.
-    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3))
+    // Published only when the browser hydrates instances from them, and never at a commit the servers move past.
+    setupSnapshots(nuxt, names, !following && !!(projectAppEntry || workerEntry || v3))
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
