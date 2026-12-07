@@ -16,7 +16,15 @@ export default eventHandler(async (event) => {
   const { sql } = await readBody(event)
   const collection = getRouterParam(event, 'collection')! || event.path?.split('/')?.[2] || ''
 
-  assertSafeQuery(sql, collection)
+  try {
+    assertSafeQuery(sql, collection)
+  }
+  catch (cause) {
+    const message = cause instanceof Error && cause.message.startsWith('Invalid query:')
+      ? cause.message
+      : 'Invalid query'
+    throw createError({ statusCode: 400, statusMessage: 'Invalid query', data: { message }, cause })
+  }
 
   const conf = useRuntimeConfig().content as RuntimeConfig['content']
   if (conf.integrityCheck) {
