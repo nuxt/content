@@ -9,6 +9,6 @@
   },
   "dependencies": {
     "@nuxt/content": "workspace:*",
-    "nuxt": "^4.7.0"
+    "nuxt": "^4.7.1"
   }
 }

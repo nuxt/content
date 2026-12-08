@@ -8,6 +8,6 @@
   },
   "dependencies": {
     "docus": "https://pkg.pr.new/docus@b3a760a",
-    "nuxt": "^4.7.0"
+    "nuxt": "^4.7.1"
   }
 }

@@ -11,6 +11,6 @@
   "dependencies": {
     "@nuxt/content": "workspace:*",
     "comark-content": "^0.7.0",
-    "nuxt": "^4.7.0"
+    "nuxt": "^4.7.1"
   }
 }

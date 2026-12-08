@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { loadNuxtConfig } from '@nuxt/kit'
@@ -7,7 +7,9 @@ import { onTestFinished } from 'vitest'
 
 /** A project extending `./layer`, with the given empty files. Removed when the test finishes. */
 export async function createProject(files: string[]) {
-  const rootDir = mkdtempSync(join(tmpdir(), 'content-entry-'))
+  // `loadNuxtConfig()` resolves symlinks, and `tmpdir()` is one on macOS (`/tmp` -> `/private/tmp`):
+  // resolve it here too, so the paths it returns match the ones a test builds from `rootDir`.
+  const rootDir = realpathSync(mkdtempSync(join(tmpdir(), 'content-entry-')))
   onTestFinished(() => rmSync(rootDir, { recursive: true, force: true }))
   for (const file of ['nuxt.config.ts', 'layer/nuxt.config.ts', ...files]) {
     mkdirSync(dirname(join(rootDir, file)), { recursive: true })
