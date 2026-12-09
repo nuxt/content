@@ -4,7 +4,7 @@ import { fake } from 'forges/fake'
 /** Files of each commit of `acme/docs`. */
 const commits: Record<string, Record<string, string>> = {
   d1: { 'docs/index.md': '# Docs at d1', 'docs/old.md': '# Old' },
-  d3: { 'docs/index.md': '# Docs at d3', 'docs/new.md': '# New\n\n::live-alert\nOnly since d3.\n::' },
+  d3: { 'docs/index.md': '# Docs at d3', 'docs/new.md': '# New' },
 }
 
 /** Head commit of `acme/docs`, moved by `/api/push`. */

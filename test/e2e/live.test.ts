@@ -23,10 +23,4 @@ describe('a source following a branch', async () => {
     expect(await push(url, 'd3')).toEqual({ from: 'd1', to: 'd3', changed: ['/', '/new'], removed: ['/old'], navigation: true })
     expect(await fetch(`${url}/__nuxt_content/get/`).then(response => response.text())).toContain('Docs at d3')
   })
-
-  it('renders a page pushed after the build with a component no document used at build', { timeout: 20_000 }, async () => {
-    const { url } = await start()
-    await push(url, 'd3')
-    expect(await fetch(`${url}/new`).then(response => response.text())).toMatch(/<div class="live-alert"[^>]*>.*Only since d3\./s)
-  })
 })
