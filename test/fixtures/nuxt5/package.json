@@ -5,7 +5,7 @@
   "dependencies": {
     "@nuxt/content": "link:../../..",
     "nitro": "3.0.261103-rc",
-    "nuxt": "npm:nuxt-nightly@5.0.0-2611271344-0b7a0bd",
-    "vue": "^3.5.46"
+    "nuxt": "npm:nuxt-nightly@5.0.0-2612061248-6953b65",
+    "vue": "^3.5.47"
   }
 }
