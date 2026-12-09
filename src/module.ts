@@ -106,7 +106,7 @@ export default defineNuxtModule<ModuleOptions>({
     })
     const names = instancesOf(content).map(instance => instance.name)
     // A source following a branch, such as `forge({ ref: lastCommit('main') })`, serves documents pushed after the build: keep every component.
-    const following = instancesOf(content).some(instance => instance.getSource()?.resolveRef)
+    const following = instancesOf(content).some(instance => instance.getSource()?.follow)
     // A build reads every document once, shared by the types and components templates.
     const readContent = !following && !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
