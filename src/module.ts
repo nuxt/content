@@ -105,17 +105,13 @@ export default defineNuxtModule<ModuleOptions>({
       plugins: v3?.modulePlugins(imported) ?? [],
     })
     const names = instancesOf(content).map(instance => instance.name)
-    // A source following a branch, such as `forge({ ref: lastCommit('main') })`: its documents are only known on the servers.
-    const following = instancesOf(content).find(instance => instance.getSource()?.resolveRef)?.name
-    // The browser instances of `app/content.ts` and v3 read the build snapshot, which the servers move past.
-    if (following && (projectAppEntry || v3)) {
-      throw new Error(`\`${following}\` follows a branch, which needs ${v3 ? '`content.compatibilityVersion: 4`: with 3' : 'no `app/content.ts`: with it'}, the browser reads the snapshot written at build.`)
-    }
+    // A source following a branch, such as `forge({ ref: lastCommit('main') })`, serves documents pushed after the build: keep every component.
+    const following = instancesOf(content).some(instance => instance.getSource()?.resolveRef)
     // A build reads every document once, shared by the types and components templates.
     const readContent = !following && !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
-    // Published only when the browser hydrates instances from them, and never at a commit the servers move past.
-    setupSnapshots(nuxt, names, !following && !!(projectAppEntry || workerEntry || v3))
+    // Published only when the browser hydrates instances from them.
+    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3))
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 

@@ -15,7 +15,8 @@ export async function startVercelFunction(outputDir: string, env: Record<string,
   const port = await new Promise<string>((resolve, reject) => {
     fn.stdout!.on('data', (data) => {
       output += data
-      const match = String(data).match(/port=(\d+)/)
+      // Matched on the whole output with its newline: a chunk may end inside the line.
+      const match = output.match(/port=(\d+)\n/)
       if (match) resolve(match[1]!)
     })
     fn.once('exit', code => reject(new Error(`The Vercel function exited with code ${code}: ${output}`)))

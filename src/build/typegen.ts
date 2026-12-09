@@ -43,16 +43,9 @@ export function setupTypes(nuxt: Nuxt, content: ContentSurface, options: Typegen
 async function generateContentTypes(content: ContentSurface, { readContent, declaredSchema, hooks: wrapHooks = hooks => hooks }: TypegenOptions): Promise<string> {
   const reads = await readContent?.()
   const instances = await Promise.all(instancesOf(content).map(async (instance) => {
-    const declared = (schema = declaredSchema?.(instance.name) ?? { type: 'object', properties: {} }): Manifest =>
-      ({ sources: [instance.name], items: {}, time: 0, schemas: { [instance.name]: schema } })
     let manifest: Manifest
     try {
-      const source = instance.getSource()
-      // A source following a branch is only read at its commit on the servers, so `nuxi prepare` and the build ask nothing of its forge.
-      if (source?.resolveRef) {
-        manifest = declared(source.schema)
-      }
-      else if (reads) {
+      if (reads) {
         manifest = (await reads.get(instance.name)!).manifest
       }
       else {
@@ -62,7 +55,8 @@ async function generateContentTypes(content: ContentSurface, { readContent, decl
     }
     catch (error) {
       logger.warn(`Could not read content of \`${instance.name}\` to generate types, using its declared schema instead:`, (error as Error).message)
-      manifest = declared()
+      const schema = declaredSchema?.(instance.name) ?? { type: 'object', properties: {} }
+      manifest = { sources: [instance.name], items: {}, time: 0, schemas: { [instance.name]: schema } }
     }
     // Already initialized above; `generateSourceTypes` would otherwise re-init.
     return { name: instance.name, hooks: wrapHooks(instance.hooks), init: async () => {}, manifest: async () => manifest } as unknown as AnyComarkContent
