@@ -71,6 +71,8 @@ function createInstance(name: string, source: ContentSource, options: NuxtConten
 
   return comarkContent(name, {
     ...rest,
+    // The build reads its sources fresh into memory and leaves the shared cache to the servers.
+    cache: import.meta.prerender ? undefined : rest.cache,
     markdown: withDefaultPlugins(rest.markdown),
     basePath: CONTENT_BASE_PATH,
     source: wrapSource(source, name),
