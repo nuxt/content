@@ -31,7 +31,7 @@ export default defineNuxtPlugin(() => {
   hot.on(HMR_UPDATE_EVENT, (payload: ContentHmrUpdate) => enqueue(async (instances) => {
     const instance = findLoaded(instances, payload.source)
     if (!instance) return
-    await instance.update(payload.file)
+    await instance.upsert(payload.file)
     await resetSearchIndexes(instances)
   }))
 
@@ -55,7 +55,7 @@ async function loadInstances(): Promise<LiveInstance[]> {
     return [...content.instances]
   }
   // An HTTP client has nothing to patch.
-  if (content && typeof content === 'object' && 'update' in content) {
+  if (content && typeof content === 'object' && 'upsert' in content) {
     return [content as LiveInstance]
   }
   return []
