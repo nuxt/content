@@ -22,6 +22,6 @@ export function sharedDriver(): CacheDriver {
     },
     setItem: (key, value) => writeFileSync(file(key), value),
     removeItem: key => rmSync(file(key), { force: true }),
-    getKeys: base => readdirSync(join(file(''), '..')).map(decodeURIComponent).filter(key => key.startsWith(base)),
+    getKeys: base => readdirSync(file('')).map(decodeURIComponent).filter(key => key.startsWith(base)),
   }
 }
