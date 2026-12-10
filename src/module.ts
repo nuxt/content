@@ -64,6 +64,8 @@ export default defineNuxtModule<ModuleOptions>({
       'import.meta.content.highlight': highlight,
       'import.meta.content.toc': toc,
       'import.meta.content.anchorLinks': anchorLinks,
+      // Replaced for Nitro by the commits the build read, in `setupSnapshots()`.
+      'import.meta.content.refs': {},
       ...v3?.defines,
     }
     const alias = {
