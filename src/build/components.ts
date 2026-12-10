@@ -79,7 +79,7 @@ export function setupComponents(nuxt: Nuxt, paths: { document: string, binding: 
 async function collectUsedComponents(readContent: ContentReader): Promise<Set<string> | undefined> {
   try {
     const reads = await Promise.all((await readContent()).values())
-    return collectContentComponents(reads.flatMap(read => read.snapshot.items))
+    return collectContentComponents(reads.flatMap(read => read.items))
   }
   catch (error) {
     useLogger('@nuxt/content').warn('Could not read content to find the components it uses, keeping every project component:', (error as Error).message)

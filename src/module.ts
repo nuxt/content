@@ -118,8 +118,7 @@ export default defineNuxtModule<ModuleOptions>({
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
     // Published only when the browser hydrates instances from them.
-    // v3 adds plugins to the module's copy, so the prerender can't ship its read.
-    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3), readContent, !v3)
+    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3), readContent)
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
