@@ -105,6 +105,14 @@ export default defineNuxtModule<ModuleOptions>({
       plugins: v3?.modulePlugins(imported) ?? [],
     })
     const names = instancesOf(content).map(instance => instance.name)
+    // A source following a branch, such as `forge({ ref: lastCommit('main') })`, moves past the commit the build snapshot holds.
+    const following = instancesOf(content).find(instance => instance.getSource()?.followRef)?.name
+    if (following && v3) {
+      throw new Error(`\`${following}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
+    }
+    if (following && projectAppEntry) {
+      throw new Error(`\`${following}\` follows a branch, which a browser instance from \`app/content.ts\` can't do: it reads the snapshot written at build and would stay on that commit.`)
+    }
     // A build reads every document once, shared by the types and components templates.
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
