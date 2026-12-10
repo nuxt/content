@@ -31,7 +31,8 @@ export const provider = new Proxy(fakeForge, {
       }
     }
     if (key === 'commits') {
-      return { list: () => ({ page: async () => ({ items: [{ sha: head.sha }] }) }) }
+      // `__pushedDuringBuild` is shared by the module process and the prerender, which load their own copy of this file.
+      return { list: () => ({ page: async () => ({ items: [{ sha: (globalThis as { __pushedDuringBuild?: string }).__pushedDuringBuild ?? head.sha }] }) }) }
     }
     return Reflect.get(target, key)
   },

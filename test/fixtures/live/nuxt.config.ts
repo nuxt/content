@@ -15,4 +15,10 @@ export default defineNuxtConfig({
     // As for an installed module: Nitro doesn't auto-import in files under `node_modules`.
     imports: { exclude: [/\/src\/runtime\//] },
   },
+  hooks: {
+    // A push after the module read the branch, before the prerender reads it.
+    'nitro:build:before': () => {
+      (globalThis as { __pushedDuringBuild?: string }).__pushedDuringBuild = 'd3'
+    },
+  },
 })

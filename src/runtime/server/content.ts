@@ -69,7 +69,7 @@ function wrapSource(source: ContentSource, name: string): ContentSource {
 function createInstance(name: string, source: ContentSource, options: NuxtContentOptions) {
   const { sources: _sources, source: _source, name: _name, ...rest } = options
 
-  return comarkContent(name, {
+  const instance = comarkContent(name, {
     ...rest,
     // The build reads its sources fresh into memory, without touching cached data.
     cache: import.meta.prerender ? undefined : rest.cache,
@@ -77,6 +77,9 @@ function createInstance(name: string, source: ContentSource, options: NuxtConten
     basePath: CONTENT_BASE_PATH,
     source: wrapSource(source, name),
   })
+  // A source following a branch is prerendered at the commit the module read, not at the branch's current head.
+  const ref = import.meta.prerender ? import.meta.content.refs[name] : undefined
+  return ref ? instance.withRef(ref) : instance
 }
 
 /**

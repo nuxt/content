@@ -116,6 +116,11 @@ export default defineNuxtModule<ModuleOptions>({
     }
     // A build reads every document once, shared by the types and components templates.
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
+    // The prerender reads the commit the types and components come from, even if a push moved the branch since.
+    nuxt.hook('nitro:config', async (config) => {
+      const reads = await Promise.all([...(await readContent?.() ?? [])].map(async ([name, read]) => [name, (await read.catch(() => undefined))?.manifest.ref]))
+      config.replace = { ...config.replace, 'import.meta.content.refs': JSON.stringify(Object.fromEntries(reads.filter(([, ref]) => ref))) }
+    })
 
     // Published only when the browser hydrates instances from them.
     setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3))
