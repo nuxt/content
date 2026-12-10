@@ -33,8 +33,7 @@ function snapshotLoaders(name: string) {
   // Prerendered artifacts are copied to server assets in both modes: the server
   // never requests them, since on serverless platforms public files only live on
   // the CDN and the request would reach the handler waiting for them.
-  // While prerendering they don't exist yet: fall back to the origin source so
-  // the handler can produce them.
+  // While prerendering they don't exist yet: start from the module's read when it wrote one, else from the origin source.
   // `useStorage` is imported explicitly, since Nitro doesn't auto-import in an installed module,
   // and dynamically, since this file is also loaded in the module process, without Nitro's runtime.
   // `#content/storage` is the host Nitro's own: `#imports` or `nitropack` would put Nuxt 5's Nitro v2 compatibility layer on this file.
@@ -42,13 +41,19 @@ function snapshotLoaders(name: string) {
     const { useStorage } = await import('#content/storage')
     return useStorage('assets:content')
   }
+  const moduleRead = async (file: string) => {
+    if (!import.meta.content.read) return null
+    const { readFile } = await import('node:fs/promises')
+    // Missing when the module couldn't read this instance.
+    return readFile(`${import.meta.content.read}/${name}/${file}`, 'utf8').catch(() => null)
+  }
   return {
     loadSnapshot: async () => {
-      if (import.meta.prerender) return null
+      if (import.meta.prerender) return moduleRead('snapshot.json')
       return (await storage()).getItem(`${name}/snapshot.json`) as Promise<CacheArtifact | null>
     },
     loadManifest: async () => {
-      if (import.meta.prerender) return null
+      if (import.meta.prerender) return moduleRead('manifest.json')
       // Per-instance manifest: the merged hub manifest lists other instances'
       // items too, which hides this instance's documents once applied.
       return (await storage()).getItem(`${name}/manifest.json`) as Promise<CacheArtifact | null>

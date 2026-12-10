@@ -28,6 +28,10 @@ describe('a source following a branch, with a shared cache driver', async () => 
     expect(await readArtifact(artifact)).toMatchObject({ ref: 'd1' })
   })
 
+  it('prerenders from the module\'s read, without listing the repository again', () => {
+    expect((globalThis as { __livePrerender?: { listings: number } }).__livePrerender).toMatchObject({ listings: 0 })
+  })
+
   it('moves to the pushed commit on `refresh()`, and reports what changed', { timeout: 20_000 }, async () => {
     const { url } = await start()
     expect(await fetch(`${url}/__nuxt_content/get/`).then(response => response.text())).toContain('Docs at d1')

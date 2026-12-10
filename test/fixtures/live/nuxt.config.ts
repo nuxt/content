@@ -1,3 +1,5 @@
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import MyModule from '../../../src/module'
 
 export default defineNuxtConfig({
@@ -16,9 +18,11 @@ export default defineNuxtConfig({
     imports: { exclude: [/\/src\/runtime\//] },
   },
   hooks: {
+    // As `nuxi build`, which empties the build directory once Nuxt is ready.
+    'ready': nuxt => rm(join(nuxt.options.buildDir, 'content'), { recursive: true, force: true }),
     // A push after the module read the branch, before the prerender reads it.
     'nitro:build:before': () => {
-      (globalThis as { __pushedDuringBuild?: string }).__pushedDuringBuild = 'd3'
+      (globalThis as { __livePrerender?: { head: string, listings: number } }).__livePrerender = { head: 'd3', listings: 0 }
     },
   },
 })

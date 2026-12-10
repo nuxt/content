@@ -49,7 +49,7 @@ export function cloneContent(content: ContentSurface, overrides: { basePath: str
 
 interface InstanceContent {
   manifest: Manifest
-  items: ParsedSnapshot['items']
+  snapshot: ParsedSnapshot
 }
 
 /** Every instance's content, keyed by instance name. Each entry rejects on its own when its source can't be read. */
@@ -66,7 +66,7 @@ export function createContentReader(content: ContentSurface): ContentReader {
       const read = (async () => {
         // Full and forced: the manifest and the snapshot are then served from memory.
         await instance.init({ partial: false, ignoreCache: true })
-        return { manifest: await instance.manifest(), items: (await instance.snapshot()).items }
+        return { manifest: await instance.manifest(), snapshot: await instance.snapshot() }
       })()
       // Handled by each consumer; don't report an unhandled rejection before one awaits it.
       read.catch(() => {})

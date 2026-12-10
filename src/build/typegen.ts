@@ -108,6 +108,8 @@ readonly toc: { depth: number, searchDepth: number }
 readonly anchorLinks: string[]
 /** In the server build, the commit the build read each instance at, keyed by instance name. */
 readonly refs: Record<string, string>
+/** In the server build, the directory holding the module's read of each instance, for the prerender to start from. */
+readonly read: string | null
 }
 }
 }
