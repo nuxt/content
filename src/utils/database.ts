@@ -66,38 +66,35 @@ async function getDatabase(database: SqliteDatabaseConfig | D1DatabaseConfig, op
     })
 }
 
-const _localDatabase: Record<string, Connector> = {}
-export async function getLocalDatabase(database: SqliteDatabaseConfig | D1DatabaseConfig, { connector, sqliteConnector }: { connector?: Connector, nativeSqlite?: boolean, sqliteConnector?: SQLiteConnector } = {}): Promise<LocalDevelopmentDatabase> {
-  const databaseLocation = database.type === 'sqlite' ? database.filename : database.bindingName
-  const db = _localDatabase[databaseLocation] || connector || await getDatabase(database, { sqliteConnector })
-  const cacheCollection = {
-    tableName: '_development_cache',
-    extendedSchema: {
-      $schema: 'http://json-schema.org/draft-07/schema#',
-      $ref: '#/definitions/cache',
-      definitions: {
-        cache: {
-          type: 'object',
-          properties: {
-            id: { type: 'string' },
-            value: { type: 'string' },
-            checksum: { type: 'string' },
-          },
-          required: ['id', 'value', 'checksum'],
+const cacheCollection = {
+  tableName: '_development_cache',
+  extendedSchema: {
+    $schema: 'http://json-schema.org/draft-07/schema#',
+    $ref: '#/definitions/cache',
+    definitions: {
+      cache: {
+        type: 'object',
+        properties: {
+          id: { type: 'string' },
+          value: { type: 'string' },
+          checksum: { type: 'string' },
         },
+        required: ['id', 'value', 'checksum'],
       },
     },
-    fields: {
-      id: 'string',
-      value: 'string',
-      checksum: 'string',
-    },
-  } as unknown as ResolvedCollection
+  },
+  fields: {
+    id: 'string',
+    value: 'string',
+    checksum: 'string',
+  },
+} as unknown as ResolvedCollection
 
-  // If the database is already initialized, we need to drop the cache table
-  if (!_localDatabase[databaseLocation]) {
-    _localDatabase[databaseLocation] = db
-
+const _localDatabase = new Map<string, Promise<Connector>>()
+export async function getLocalDatabase(database: SqliteDatabaseConfig | D1DatabaseConfig, { connector, sqliteConnector }: { connector?: Connector, nativeSqlite?: boolean, sqliteConnector?: SQLiteConnector } = {}): Promise<LocalDevelopmentDatabase> {
+  const databaseLocation = database.type === 'sqlite' ? database.filename : database.bindingName
+  async function initialize() {
+    const db = connector || await getDatabase(database, { sqliteConnector })
     let dropCacheTable
     try {
       dropCacheTable = await db.prepare('SELECT * FROM _development_cache WHERE id = ?')
@@ -115,7 +112,22 @@ export async function getLocalDatabase(database: SqliteDatabaseConfig | D1Databa
     if (dropCacheTable) {
       await db.exec(generateCollectionInsert(cacheCollection, { id: '__DATABASE_VERSION__', value: databaseVersion, checksum: databaseVersion }).queries[0]!)
     }
+
+    return db
   }
+
+  let pending = _localDatabase.get(databaseLocation)
+  if (!pending) {
+    pending = initialize()
+    _localDatabase.set(databaseLocation, pending)
+  }
+
+  const db = await pending.catch((error) => {
+    if (_localDatabase.get(databaseLocation) === pending) {
+      _localDatabase.delete(databaseLocation)
+    }
+    throw error
+  })
 
   const fetchDevelopmentCache = async () => {
     const result = await db.prepare('SELECT * FROM _development_cache').all() as CacheEntry[]
@@ -181,7 +193,9 @@ export async function getLocalDatabase(database: SqliteDatabaseConfig | D1Databa
       db.exec(sql)
     },
     close() {
-      Reflect.deleteProperty(_localDatabase, databaseLocation)
+      if (_localDatabase.get(databaseLocation) === pending) {
+        _localDatabase.delete(databaseLocation)
+      }
     },
     fetchDevelopmentCache,
     fetchDevelopmentCacheForKey,
