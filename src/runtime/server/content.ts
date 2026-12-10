@@ -78,8 +78,8 @@ function createInstance(name: string, source: ContentSource, options: NuxtConten
     source: wrapSource(source, name),
   })
   // A source following a branch is prerendered at the commit the module read, not at the branch's current head.
-  const ref = import.meta.prerender ? import.meta.content.refs[name] : undefined
-  return ref ? instance.withRef(ref) : instance
+  // `hasOwn`: instance names such as `toString` would match inherited keys, and `__proto__` stays unpinned.
+  return import.meta.prerender && Object.hasOwn(import.meta.content.refs, name) ? instance.withRef(import.meta.content.refs[name]!) : instance
 }
 
 /**
