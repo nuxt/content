@@ -17,14 +17,17 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
     expect(stdout + stderr).not.toMatch(/NUXT_B900[123]/)
   }, 120_000)
 
-  // On the output of `build` above. Nitro 3 renders inside `nitroApp.fetch()`, which the module wraps instead of h3's handler.
+  // Reuses `.output` from `build` above.
   it.skipIf(!existsSync(nuxtBin) && !process.env.CI)('tags a response with the content it read, in the `cacheTags.header` header', async () => {
     // Under `TEST` or `VITEST`, the server starts without printing its URL.
     const server = spawn(process.execPath, [`${rootDir}/.output/server/index.mjs`], { env: { ...process.env, PORT: '0', TEST: '', VITEST: '' } })
     try {
       const url = await new Promise<string>((resolve, reject) => {
+        let output = ''
         server.stdout.on('data', (data) => {
-          const url = String(data).match(/http:\/\/\S+/)?.[0]
+          output += data
+          // Matched with the space after it: a chunk may end inside the URL.
+          const url = output.match(/(http:\/\/\S+)\s/)?.[1]
           if (url) resolve(url)
         })
         server.once('exit', code => reject(new Error(`The server exited with code ${code}`)))
@@ -32,6 +35,10 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
       const response = await fetch(url)
       expect(await response.text()).toContain('Hello')
       expect(response.headers.get('cache-tag')?.split(',').sort()).toEqual(['content', 'content:path:/', 'content:query', 'content:source:content'])
+      // `server/routes/redirect.ts` returns `Response.redirect()`, whose headers are immutable.
+      const redirect = await fetch(`${url}redirect`, { redirect: 'manual' })
+      expect(redirect.status).toBe(302)
+      expect(redirect.headers.get('cache-tag')).toContain('content:path:/')
     }
     finally {
       server.kill()

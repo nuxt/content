@@ -1,13 +1,11 @@
 import { createHash } from 'node:crypto'
 import { fake } from 'forges/fake'
 
-/** Files of each commit of `acme/docs`: `c2` edits the body of `guide.md` after its description, `c3` adds `missing.md`. */
 const c1 = { 'docs/index.md': '# Home', 'docs/guide.md': '# Guide\n\nThe guide.\n\nFirst version.', 'docs/other.md': '# Other' }
 const c2 = { ...c1, 'docs/guide.md': '# Guide\n\nThe guide.\n\nSecond version.' }
 const c3 = { ...c2, 'docs/missing.md': '# Missing' }
 const commits: Record<string, Record<string, string>> = { c1, c2, c3 }
 
-/** Head commit of `acme/docs`, moved by `/api/push`. */
 export const head = { sha: 'c1' }
 
 const fakeForge = fake({
@@ -19,7 +17,7 @@ const fakeForge = fake({
 
 const gitBlobId = (content: string) => createHash('sha1').update(`blob ${Buffer.byteLength(content)}\0${content}`).digest('hex')
 
-/** Fake forge that answers as GitHub where `forges/fake` differs: blob IDs in trees, and `commits.list()` returning the head. */
+// Fill in tree blob SHAs and `commits.list()` missing from `forges/fake`.
 export const provider = new Proxy(fakeForge, {
   get: (target, key) => {
     if (key === 'contents') {
