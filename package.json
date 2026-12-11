@@ -52,7 +52,7 @@
     "test:unit": "vitest run test/unit",
     "test:watch": "vitest watch",
     "test:types": "vue-tsc --noEmit && cd playground && vue-tsc --noEmit",
-    "typecheck": "npm run dev:prepare && nuxt prepare examples/v3-multi-source && nuxt prepare examples/v3-layers && vue-tsc --noEmit && vue-tsc --noEmit -p playground && vue-tsc --noEmit -p examples/v3-multi-source && vue-tsc --noEmit -p examples/v3-layers",
+    "typecheck": "npm run dev:prepare && nuxt prepare examples/v3-multi-source && nuxt prepare examples/v3-layers && nuxt prepare test/fixtures/cache-tags && vue-tsc --noEmit && vue-tsc --noEmit -p playground && vue-tsc --noEmit -p examples/v3-multi-source && vue-tsc --noEmit -p examples/v3-layers && vue-tsc --noEmit -p test/fixtures/cache-tags/server",
     "verify": "npm run dev:prepare && npm run prepack && npm run lint && npm run test && npm run typecheck"
   },
   "dependencies": {
@@ -60,7 +60,7 @@
     "@nuxt/kit": "^4.7.1",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "comark": "^0.10.0",
-    "comark-content": "https://pkg.pr.new/comark-content@1f3ff27",
+    "comark-content": "https://pkg.pr.new/comark-content@d3b9279",
     "defu": "^6.1.7",
     "forges": "^0.4.1",
     "jiti": "^2.7.0"

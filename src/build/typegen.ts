@@ -25,6 +25,8 @@ export function setupTypes(nuxt: Nuxt, content: ContentSurface, options: Typegen
     addTypeTemplate({ filename: 'content/import-meta.d.ts', getContents: () => importMetaTypesTemplate(options.contentMeta) }).dst,
     addTypeTemplate({ filename: 'content/highlight.d.ts', getContents: highlightTypesTemplate }).dst,
     addTypeTemplate({ filename: 'content/aliases.d.ts', getContents: aliasTypesTemplate }).dst,
+    // Here rather than in the module types, which the server tsconfig doesn't load.
+    addTypeTemplate({ filename: 'content/server-hooks.d.ts', getContents: serverHooksTypesTemplate }).dst,
   ]
 
   nuxt.options.typescript = defu(nuxt.options.typescript, { tsConfig: { include } })
@@ -90,6 +92,21 @@ declare module '#content/storage' {
 `
 }
 
+function serverHooksTypesTemplate() {
+  return `import type { NuxtRequestEvent } from 'nuxt/schema'
+import type { ServerHookResult } from 'nuxt/server'
+
+declare module 'nuxt/schema' {
+  interface NuxtServerHooks {
+    /** Called before \`content.cacheTags\` attaches a response's tags. Edit \`tags\` in place. */
+    'content:cache-tags': (tags: string[], extra: { event: NuxtRequestEvent }) => ServerHookResult
+  }
+}
+
+export {}
+`
+}
+
 function importMetaTypesTemplate(contentMeta = '') {
   return `declare global {
 interface ImportMeta {
@@ -106,6 +123,8 @@ readonly highlight: false | { themes: { light?: string, dark?: string }, langs: 
 readonly toc: { depth: number, searchDepth: number }
 /** Heading tags that link to themselves, resolved from \`content.renderer.anchorLinks\`. */
 readonly anchorLinks: string[]
+/** Resolved \`content.cacheTags.header\`. */
+readonly cacheTagHeader: string | null
 }
 }
 }

@@ -14,6 +14,19 @@ export interface ModuleOptions {
    */
   compatibilityVersion?: 3 | 4
   /**
+   * Tag each production response with the `read:after` tags of the content it read, including `/__nuxt_content` sub-requests during SSR.
+   * Purge the `tags` returned by `content.refresh()` after a push.
+   * - Sends tags to Vercel's `addCacheTag()`, and to `header` when set (such as `Netlify-Cache-Tag` or `Cache-Tag`).
+   * - Use `useServerHooks().hook('content:cache-tags', ...)` to edit tags in place.
+   * - Collapses to `content` and `content:query` past 128 tags or 256 bytes per tag, after the hook (`refresh()` returns `content:query` when a document changes and `content` without a baseline).
+   * - Production only: in dev, `/__nuxt_content` reads in the module process.
+   * @default false
+   */
+  cacheTags?: boolean | {
+    /** Response header set to the comma-separated tags. */
+    header?: string
+  }
+  /**
    * Nuxt Content v3 build options, kept for backward compatibility.
    */
   build?: {
