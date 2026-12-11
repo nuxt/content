@@ -106,19 +106,15 @@ export default defineNuxtModule<ModuleOptions>({
     })
     const names = instancesOf(content).map(instance => instance.name)
     // A source following a branch, such as `forge({ ref: lastCommit('main') })`, serves newer commits than the build snapshot a browser instance reads.
-    // TODO: lift these errors once browser instances can load the server's current commit (https://github.com/comarkdown/comark-content/pull/200).
-    const following = instancesOf(content).find(instance => instance.getSource()?.followRef)?.name
-    if (following && v3) {
-      throw new Error(`\`${following}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
-    }
-    if (following && projectAppEntry) {
-      throw new Error(`\`${following}\` follows a branch, which a browser instance from \`app/content.ts\` can't do: it reads the snapshot written at build and would stay on that commit.`)
+    const following = instancesOf(content).filter(instance => instance.getSource()?.followRef).map(instance => instance.name)
+    if (following.length && v3) {
+      throw new Error(`\`${following[0]}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
     }
     // A build reads every document once, shared by the types and components templates.
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
     // Published only when the browser hydrates instances from them.
-    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3))
+    const follow = setupSnapshots(nuxt, content, names, { isPublic: !!(projectAppEntry || workerEntry || v3), following })
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
@@ -137,7 +133,7 @@ export default defineNuxtModule<ModuleOptions>({
     nuxt.options.build.transpile.push('@comark/vue')
     setupComponents(nuxt, { document: resolve('./runtime/app/components/ContentDocument'), binding: resolve('./runtime/app/components/Binding') }, readContent)
     if (workerEntry) {
-      await setupWorker(nuxt, { entry: workerEntry, names, runtime: resolve('./runtime/app/worker/index'), client: resolve('./runtime/app/worker/client') })
+      await setupWorker(nuxt, { entry: workerEntry, names, follow, runtime: resolve('./runtime/app/worker/index'), client: resolve('./runtime/app/worker/client') })
     }
 
     /**

@@ -27,11 +27,14 @@ export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentC
 /**
  * A `content` for the browser: one instance per name, or a hub of them.
  * Each instance loads its prerendered snapshot on the first read and gets the same plugins, so a hub shares one database.
+ * An instance following a branch loads the commit the server serves instead.
  * @internal
  */
 export function createContentFromSnapshot(names: string[], plugins?: ContentPlugin<any>[]): ContentClient {
   const create = (name: string, manifest?: string) => comarkContent(name, {
-    source: snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`, manifest),
+    source: import.meta.content.follow.includes(name)
+      ? snapshot({ url: CONTENT_BASE_PATH, name })
+      : snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`, manifest),
     plugins,
   })
   if (names.length === 1) {

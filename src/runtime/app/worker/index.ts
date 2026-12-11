@@ -26,15 +26,18 @@ export type NuxtContentWorkerBasePaths = Record<string, string | undefined>
 /**
  * Serve the instances of `app/content.worker.ts` to `useNuxtContentWorker()`, from the generated worker entry.
  * Each instance loads its snapshot on its first read, so only the instances read are downloaded.
+ * The instances in `follow` load the commit the server serves, unless given a base path.
  * @internal
  */
-export function startNuxtContentWorker(options: NuxtContentWorkerOptions, names: string[], baseURL: string) {
+export function startNuxtContentWorker(options: NuxtContentWorkerOptions, names: string[], baseURL: string, follow: string[]) {
   const prerendered = `${baseURL.replace(/\/+$/, '')}${CONTENT_BASE_PATH}`
   // The first message carries the base paths.
   globalThis.addEventListener('message', ({ data }: MessageEvent<{ basePaths?: NuxtContentWorkerBasePaths }>) => {
     serveContentWorker(contentHub(
       names.map(name => comarkContent(name, {
-        source: snapshot(`${(data.basePaths?.[name] ?? prerendered).replace(/\/+$/, '')}/snapshot/${name}.json`),
+        source: !data.basePaths?.[name] && follow.includes(name)
+          ? snapshot({ url: prerendered, name })
+          : snapshot(`${(data.basePaths?.[name] ?? prerendered).replace(/\/+$/, '')}/snapshot/${name}.json`),
         plugins: options.plugins,
       })),
       { basePath: CONTENT_BASE_PATH },
