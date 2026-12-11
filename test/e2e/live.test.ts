@@ -25,7 +25,14 @@ describe('a source following a branch, with a shared cache driver', async () => 
   it('moves to the pushed commit on `refresh()`, and reports what changed', { timeout: 20_000 }, async () => {
     const { url } = await start()
     expect(await fetch(`${url}/__nuxt_content/get/`).then(response => response.text())).toContain('Docs at d1')
-    expect(await push(url, 'd3')).toEqual({ from: 'd1', to: 'd3', changed: ['/', '/new'], removed: ['/old'], navigation: true })
+    expect(await push(url, 'd3')).toEqual({
+      from: 'd1',
+      to: 'd3',
+      changed: ['/', '/new'],
+      removed: ['/old'],
+      navigation: true,
+      tags: ['content:path:/', 'content:path:/new', 'content:path:/old', 'content:query', 'content:search', 'content:list', 'content:navigation'],
+    })
     expect(await fetch(`${url}/__nuxt_content/get/`).then(response => response.text())).toContain('Docs at d3')
   })
 

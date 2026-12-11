@@ -1,6 +1,7 @@
 import { defineNuxtModule, createResolver, addServerImports, addServerHandler, addImports, getNitroVersion, resolveServerVariant } from '@nuxt/kit'
 import defu from 'defu'
 import { setupAnchorLinks } from './build/anchor-links'
+import { setupCacheTags } from './build/cache-tags'
 import { setupComponents } from './build/components'
 import { cloneContent, createContentReader, importContent } from './build/content'
 import { setupDev } from './build/dev'
@@ -64,6 +65,7 @@ export default defineNuxtModule<ModuleOptions>({
       'import.meta.content.highlight': highlight,
       'import.meta.content.toc': toc,
       'import.meta.content.anchorLinks': anchorLinks,
+      'import.meta.content.cacheTagHeader': (typeof options.cacheTags === 'object' && options.cacheTags.header) || null,
       ...v3?.defines,
     }
     const alias = {
@@ -121,6 +123,7 @@ export default defineNuxtModule<ModuleOptions>({
     setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3))
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
+    setupCacheTags(nuxt, options.cacheTags, resolve('./runtime/server/plugins/cache-tags'))
 
     /**
      * App

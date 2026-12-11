@@ -205,8 +205,8 @@ importers:
         specifier: ^0.10.0
         version: 0.10.0
       comark-content:
-        specifier: https://pkg.pr.new/comark-content@1f3ff27
-        version: https://pkg.pr.new/comark-content@1f3ff27(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4))
+        specifier: https://pkg.pr.new/comark-content@d3b9279
+        version: https://pkg.pr.new/comark-content@d3b9279(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4))
       defu:
         specifier: ^6.1.7
         version: 6.1.7
@@ -4366,8 +4366,8 @@ packages:
       unstorage:
         optional: true
 
-  comark-content@https://pkg.pr.new/comark-content@1f3ff27:
-    resolution: {integrity: sha512-isUszSA9ABY0uSsEdZKvce2e1feQT0plfG+jh25w4fcqdTbbdJkn6uNc9NwBAI1FPifdApYU1VFv2tMMq5fKGQ==, tarball: https://pkg.pr.new/comark-content@1f3ff27}
+  comark-content@https://pkg.pr.new/comark-content@d3b9279:
+    resolution: {integrity: sha512-pAo/jVfEr3sG+NpCMmPPeedLBi6vGSJbV25Hl4W+HLEY9qrzSu/UjgumQXBCj8/AgjdAxZhyc8A4wZnm+qnJYg==, tarball: https://pkg.pr.new/comark-content@d3b9279}
     version: 0.7.0
     engines: {node: '>=22.18.0'}
     hasBin: true
@@ -12711,7 +12711,7 @@ snapshots:
       forges: 0.4.1
       unstorage: 1.17.6(db0@0.3.4)
 
-  comark-content@https://pkg.pr.new/comark-content@1f3ff27(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4)):
+  comark-content@https://pkg.pr.new/comark-content@d3b9279(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4)):
     dependencies:
       comark: 0.10.0
       hookable: 6.1.2

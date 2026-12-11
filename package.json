@@ -60,7 +60,7 @@
     "@nuxt/kit": "^4.7.1",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "comark": "^0.10.0",
-    "comark-content": "https://pkg.pr.new/comark-content@1f3ff27",
+    "comark-content": "https://pkg.pr.new/comark-content@d3b9279",
     "defu": "^6.1.7",
     "forges": "^0.4.1",
     "jiti": "^2.7.0"

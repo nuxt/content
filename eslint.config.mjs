@@ -33,6 +33,7 @@ export default createConfigForNuxt({
       './examples/v3-layers/layer/app',
       './examples/hybrid-v3-compatibility/app',
       './examples/hybrid-v4-pure/app',
+      './test/fixtures/cache-tags/app',
       './test/fixtures/components',
       './test/fixtures/layer-sources/app',
       './test/fixtures/ui',
