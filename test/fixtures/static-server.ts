@@ -11,8 +11,11 @@ const TYPES: Record<string, string> = {
   '.wasm': 'application/wasm',
 }
 
-/** A static host: files from `dir`, `index.html` for directories, 404 for anything else, including paths outside `dir`. */
-export function serveStatic(dir: string) {
+/**
+ * A static host: files from `dir`, `index.html` for directories, 404 for anything else, including paths outside `dir`.
+ * With `fallback`, other `GET` requests go to that origin, as a CDN in front of a function.
+ */
+export function serveStatic(dir: string, fallback?: string) {
   const root = resolve(dir)
   return createServer(async (req, res) => {
     const pathname = decodeURIComponent(new URL(req.url!, 'http://localhost').pathname)
@@ -28,6 +31,12 @@ export function serveStatic(dir: string) {
           // Not this candidate.
         }
       }
+    }
+    if (fallback) {
+      const response = await fetch(`${fallback}${req.url}`, { redirect: 'manual' })
+      // `fetch()` already decoded the body.
+      res.writeHead(response.status, Object.fromEntries([...response.headers].filter(([name]) => name !== 'content-encoding' && name !== 'content-length')))
+      return res.end(Buffer.from(await response.arrayBuffer()))
     }
     res.writeHead(404).end()
   })

@@ -6,7 +6,7 @@ import type { Nuxt } from 'nuxt/schema'
  * Bundle `app/content.worker.ts` into a web worker, which Vite builds from a generated entry as its own chunk.
  * Only the worker imports the file, so its plugins never reach the app's bundle.
  */
-export async function setupWorker(nuxt: Nuxt, options: { entry: string, names: string[], runtime: string, client: string }) {
+export async function setupWorker(nuxt: Nuxt, options: { entry: string, names: string[], follow: string[], runtime: string, client: string }) {
   const runtime = await resolvePath(options.runtime)
   // Written to disk: Vite bundles workers without Nuxt's plugins, which serve the other templates from memory.
   const entry = addTemplate({
@@ -17,7 +17,7 @@ export async function setupWorker(nuxt: Nuxt, options: { entry: string, names: s
       `import definition from ${JSON.stringify(options.entry)}`,
       `import { startNuxtContentWorker } from ${JSON.stringify(runtime)}`,
       // The `app.baseURL` of the build: a base set at runtime with `NUXT_APP_BASE_URL` isn't supported.
-      `startNuxtContentWorker(definition, ${JSON.stringify(options.names)}, ${JSON.stringify(nuxt.options.app.baseURL)})`,
+      `startNuxtContentWorker(definition, ${JSON.stringify(options.names)}, ${JSON.stringify(nuxt.options.app.baseURL)}, ${JSON.stringify(options.follow)})`,
     ].join('\n') + '\n',
   })
   // A `#` alias would be read as a URL hash by `new URL()`.

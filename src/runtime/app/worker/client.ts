@@ -23,7 +23,7 @@ export interface UseNuxtContentWorkerOptions {
   instances?: MaybeRefOrGetter<string[] | undefined>
   /**
    * Where the worker loads `snapshot/<name>.json` from, such as `/api/content/blob/<sha>`, or a function of the instance name.
-   * An instance the function gives no path loads its prerendered snapshot.
+   * An instance the function gives no path loads its prerendered snapshot, or the commit the server serves when its source follows a branch.
    * The page has one worker: it loads from the paths of the last call that set them, and a call without `basePath` reads from it too.
    * Changing the paths, or two calls with different ones, starts a new worker.
    */
