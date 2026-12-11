@@ -105,7 +105,8 @@ export default defineNuxtModule<ModuleOptions>({
       plugins: v3?.modulePlugins(imported) ?? [],
     })
     const names = instancesOf(content).map(instance => instance.name)
-    // A source following a branch, such as `forge({ ref: lastCommit('main') })`, moves past the commit the build snapshot holds.
+    // A source following a branch, such as `forge({ ref: lastCommit('main') })`, serves newer commits than the build snapshot a browser instance reads.
+    // TODO: lift these errors once browser instances can load the server's current commit (https://github.com/comarkdown/comark-content/pull/200).
     const following = instancesOf(content).find(instance => instance.getSource()?.followRef)?.name
     if (following && v3) {
       throw new Error(`\`${following}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
