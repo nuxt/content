@@ -1,14 +1,12 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-// Only Nitro 2 is installed here; the type import is erased, and Nitro 3's app is typed below.
+// Only Nitro 2 is installed here; `import type` is erased, and Nitro 3 is typed below.
 import type { NitroApp } from 'nitropack/types'
-import type { NuxtRequestEvent } from 'nuxt/schema'
-import { useServerHooks } from 'nuxt/server'
+import { useServerHooks, type NuxtRequestEvent } from 'nuxt/server'
 import { content } from '#content/server'
 import { instancesOf, type ContentSurface } from '../../shared/instances'
 
 type H3Event = Parameters<NitroApp['h3App']['handler']>[0]
 
-/** The `read:after` tags of a top-level request, including the local fetches it made, such as `/__nuxt_content` during SSR. */
 interface Reads {
   tags: Set<string>
   event?: NuxtRequestEvent
@@ -16,11 +14,10 @@ interface Reads {
 
 const requests = new AsyncLocalStorage<Reads>()
 
-/** Vercel's limits, the strictest of the hosts comark-content documents. */
+// Vercel's limits, the strictest across supported CDNs.
 const MAX_TAGS = 128
 const MAX_TAG_BYTES = 256
 const encoder = new TextEncoder()
-
 const header = import.meta.content.cacheTagHeader
 
 export default (nitroApp: NitroApp) => {
@@ -36,15 +33,13 @@ export default (nitroApp: NitroApp) => {
   else tagNitro3(nitroApp as unknown as Nitro3App)
 }
 
-/** The tags of `reads` that fit the host, after the `content:cache-tags` hook, which can edit them. Vercel gets them through `addCacheTag()`. */
-async function cacheTags(reads: Reads): Promise<string[]> {
+async function cacheTags(reads: Reads) {
   if (!reads.tags.size) return []
-  // A refresh that changes a document returns `content:query`, and one without a baseline `content`.
-  const tags = reads.tags.size > MAX_TAGS || [...reads.tags].some(tag => encoder.encode(tag).length > MAX_TAG_BYTES)
-    ? ['content', 'content:query']
-    : [...reads.tags]
+  let tags = [...reads.tags]
   await useServerHooks().callHook('content:cache-tags', tags, { event: reads.event! })
-  // What `addCacheTag()` from `@vercel/functions` calls.
+  // Fitted after the hook, which can add tags. `refresh()` returns `content:query` when a document changes and `content` without a baseline.
+  if (tags.length > MAX_TAGS || tags.some(tag => encoder.encode(tag).length > MAX_TAG_BYTES)) tags = ['content', 'content:query']
+  // Read Vercel's request context directly to avoid a `@vercel/functions` dependency.
   const vercel = (globalThis as { [key: symbol]: { get?: () => { addCacheTag?: (tags: string[]) => Promise<void> } } | undefined })[Symbol.for('@vercel/request-context')]
   if (tags.length) await vercel?.get?.()?.addCacheTag?.(tags)
   return tags
@@ -94,13 +89,17 @@ function tagNitro3(nitroApp: Nitro3App) {
     if (requests.getStore()) return fetch(request)
     const reads: Reads = { tags: new Set() }
     return requests.run(reads, async () => {
-      const response = await fetch(request)
+      let response = await fetch(request)
       const tags = await cacheTags(reads)
-      if (header && tags.length) response.headers.set(header, tags.join(','))
+      if (header && tags.length) {
+        // `Response.redirect()` and fetched responses have immutable headers.
+        response = new Response(response.body, response)
+        response.headers.set(header, tags.join(','))
+      }
       return response
     })
   }
-  // A store's first request event is its top-level one.
+  // Sub-requests fire `request` in the same store; keep the top-level event.
   nitroApp.hooks.hook('request', (event) => {
     const reads = requests.getStore()
     if (reads) reads.event ??= event
