@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
@@ -16,4 +16,25 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
     const { stdout, stderr } = await promisify(execFile)(process.execPath, [nuxtBin, command], { cwd: rootDir })
     expect(stdout + stderr).not.toMatch(/NUXT_B900[123]/)
   }, 120_000)
+
+  // On the output of `build` above. Nitro 3 renders inside `nitroApp.fetch()`, which the module wraps instead of h3's handler.
+  it.skipIf(!existsSync(nuxtBin) && !process.env.CI)('tags a response with the content it read, in the `cacheTags.header` header', async () => {
+    // Under `TEST` or `VITEST`, the server starts without printing its URL.
+    const server = spawn(process.execPath, [`${rootDir}/.output/server/index.mjs`], { env: { ...process.env, PORT: '0', TEST: '', VITEST: '' } })
+    try {
+      const url = await new Promise<string>((resolve, reject) => {
+        server.stdout.on('data', (data) => {
+          const url = String(data).match(/http:\/\/\S+/)?.[0]
+          if (url) resolve(url)
+        })
+        server.once('exit', code => reject(new Error(`The server exited with code ${code}`)))
+      })
+      const response = await fetch(url)
+      expect(await response.text()).toContain('Hello')
+      expect(response.headers.get('cache-tag')?.split(',').sort()).toEqual(['content', 'content:path:/', 'content:query', 'content:source:content'])
+    }
+    finally {
+      server.kill()
+    }
+  }, 30_000)
 })
