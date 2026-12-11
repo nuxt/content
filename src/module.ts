@@ -64,6 +64,8 @@ export default defineNuxtModule<ModuleOptions>({
       'import.meta.content.highlight': highlight,
       'import.meta.content.toc': toc,
       'import.meta.content.anchorLinks': anchorLinks,
+      // Replaced for Nitro by the commits the build read, in `setupSnapshots()`.
+      'import.meta.content.refs': {},
       ...v3?.defines,
     }
     const alias = {
@@ -118,7 +120,7 @@ export default defineNuxtModule<ModuleOptions>({
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
     // Published only when the browser hydrates instances from them.
-    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3))
+    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3), readContent)
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
