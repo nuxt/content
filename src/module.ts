@@ -94,9 +94,10 @@ export default defineNuxtModule<ModuleOptions>({
      * Server
      */
     const imported = await importContent(serverEntry, {
-      defines,
+      defines: { ...defines, 'import.meta.dev': nuxt.options.dev },
+      // The app's aliases first, so the module's own win.
       // `#content/highlight` is a Nitro template: the module process loads any bundled Shiki theme and language by name instead.
-      alias: { ...alias, '#content/highlight': resolve('./runtime/server/highlight/node') },
+      alias: { ...nuxt.options.alias, ...alias, '#content/highlight': resolve('./runtime/server/highlight/node') },
     })
     // The module's own instance, so the dev base path and plugins don't mutate the one Nitro imports.
     const content = cloneContent(imported, {
@@ -104,6 +105,15 @@ export default defineNuxtModule<ModuleOptions>({
       plugins: v3?.modulePlugins(imported) ?? [],
     })
     const names = instancesOf(content).map(instance => instance.name)
+    // A source following a branch, such as `forge({ ref: lastCommit('main') })`, serves newer commits than the build snapshot a browser instance reads.
+    // TODO: lift these errors once browser instances can load the server's current commit (https://github.com/comarkdown/comark-content/pull/200).
+    const following = instancesOf(content).find(instance => instance.getSource()?.followRef)?.name
+    if (following && v3) {
+      throw new Error(`\`${following}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
+    }
+    if (following && projectAppEntry) {
+      throw new Error(`\`${following}\` follows a branch, which a browser instance from \`app/content.ts\` can't do: it reads the snapshot written at build and would stay on that commit.`)
+    }
     // A build reads every document once, shared by the types and components templates.
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
