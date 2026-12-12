@@ -29,6 +29,7 @@ import type { ModuleOptions } from './types/module'
 import { getContentChecksum, logger, chunks, NuxtContentHMRUnplugin } from './utils/dev'
 import { loadContentConfig } from './utils/config'
 import { createParser } from './utils/content'
+import { getPublicAssetLinks } from './utils/content/public-assets'
 import { configureMDCModule } from './utils/mdc'
 import { findPreset } from './presets'
 import type { Manifest } from './types/manifest'
@@ -314,7 +315,9 @@ async function processCollectionItems(nuxt: Nuxt, collections: ResolvedCollectio
   })
   const databaseContents = await db.fetchDevelopmentCache()
 
+  const publicAssetLinks = await getPublicAssetLinks(nuxt)
   const configHash = hash({
+    publicAssetLinks: publicAssetLinks.checksum,
     mdcHighlight: (nuxt.options as unknown as { mdc: MDCModuleOptions }).mdc?.highlight,
     contentBuild: options.build?.markdown,
   })
@@ -346,7 +349,7 @@ async function processCollectionItems(nuxt: Nuxt, collections: ResolvedCollectio
       continue
     }
 
-    const parse = await createParser(collection, nuxt)
+    const parse = await createParser(collection, nuxt, publicAssetLinks)
 
     const structureVersion = collectionChecksumStructure[collection.name] = hash(collectionQueries)
 

@@ -15,6 +15,7 @@ import { logger } from '../dev'
 import { getOrderedSchemaKeys } from '../../runtime/internal/schema'
 import { transformContent } from './transformers'
 import pathMetaTransformer from './transformers/path-meta'
+import type { PublicAssetLinks } from './public-assets'
 
 let _getMdcConfigs: (() => Promise<MdcConfig[]>) | undefined
 
@@ -108,7 +109,7 @@ async function _getHighlightPlugin(key: string, options: HighlighterOptions) {
   return highlightPlugin
 }
 
-export async function createParser(collection: ResolvedCollection, nuxt?: Nuxt) {
+export async function createParser(collection: ResolvedCollection, nuxt?: Nuxt, publicAssetLinks?: PublicAssetLinks) {
   const nuxtOptions = nuxt?.options as unknown as { content: ModuleOptions, mdc: MDCModuleOptions }
   const mdcOptions = nuxtOptions?.mdc || {}
   const { pathMeta = {}, markdown = {}, transformers = [], csv = {}, yaml = {} } = nuxtOptions?.content?.build || {}
@@ -172,6 +173,7 @@ export async function createParser(collection: ResolvedCollection, nuxt?: Nuxt) 
       transformers: extraTransformers,
       markdown: {
         ...beforeParseCtx.parserOptions?.markdown,
+        publicAssetLinks,
         contentHeading: beforeParseCtx.parserOptions?.markdown?.contentHeading === false
           ? false
           : (!file?.collectionType || file?.collectionType === 'page'),

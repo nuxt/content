@@ -14,6 +14,7 @@ import type { Manifest } from '../types/manifest'
 import { getLocalDatabase } from './database'
 import { generateCollectionInsert } from './collection'
 import { createParser } from './content'
+import { getPublicAssetLinks } from './content/public-assets'
 import { moduleTemplates } from './templates'
 import { getExcludedSourcePaths, parseSourceBase } from './source'
 import { createHooks } from 'hookable'
@@ -61,6 +62,7 @@ export const NuxtContentHMRUnplugin = createUnplugin((opts: HMRPluginOptions) =>
 
 export function watchContents(nuxt: Nuxt, options: ModuleOptions, manifest: Manifest) {
   const collectionParsers = {} as Record<string, Awaited<ReturnType<typeof createParser>>>
+  let publicAssetLinks: ReturnType<typeof getPublicAssetLinks> | undefined
 
   const collections = manifest.collections
   let db: Awaited<ReturnType<typeof getLocalDatabase>>
@@ -146,7 +148,8 @@ export function watchContents(nuxt: Nuxt, options: ModuleOptions, manifest: Mani
           }
         }
 
-        const checksum = getContentChecksum(content!)
+        const assets = await (publicAssetLinks ||= getPublicAssetLinks(nuxt))
+        const checksum = getContentChecksum(assets.checksum + content!)
         const localCache = await db.fetchDevelopmentCacheForKey(keyInCollection)
 
         let parsedContent = localCache?.value || ''
@@ -154,7 +157,7 @@ export function watchContents(nuxt: Nuxt, options: ModuleOptions, manifest: Mani
         // If the local cache is not present or the checksum does not match, we need to parse the content
         if (!localCache || localCache?.checksum !== checksum) {
           if (!collectionParsers[collection.name]) {
-            collectionParsers[collection.name] = await createParser(collection, nuxt)
+            collectionParsers[collection.name] = await createParser(collection, nuxt, assets)
           }
           const parser = collectionParsers[collection.name]!
           parsedContent = await parser({
