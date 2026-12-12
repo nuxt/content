@@ -29,7 +29,8 @@ import type { ModuleOptions } from './types/module'
 import { getContentChecksum, logger, chunks, NuxtContentHMRUnplugin } from './utils/dev'
 import { loadContentConfig } from './utils/config'
 import { createParser } from './utils/content'
-import { getPublicAssetLinks } from './utils/content/public-assets'
+import { getPublicAssetDirectories, getPublicAssetLinks } from './utils/content/public-assets'
+import type { PublicAssetLinks } from './utils/content/public-assets'
 import { configureMDCModule } from './utils/mdc'
 import { findPreset } from './presets'
 import type { Manifest } from './types/manifest'
@@ -273,10 +274,10 @@ export default defineNuxtModule<ModuleOptions>({
       return
     }
 
-    // Generate collections and sql dump to update templates local database
-    // `modules:done` is triggered for all environments
-    nuxt.hook('modules:done', async () => {
-      const fest = await processCollectionItems(nuxt, manifest.collections, options)
+    let assetsChecksum: string | undefined
+    const updateCollectionItems = async (assets: PublicAssetLinks) => {
+      const fest = await processCollectionItems(nuxt, manifest.collections, options, assets)
+      assetsChecksum = assets.checksum
 
       // Update manifest
       manifest.checksumStructure = fest.checksumStructure
@@ -292,6 +293,11 @@ export default defineNuxtModule<ModuleOptions>({
           moduleTemplates.components,
         ].includes(template.filename),
       })
+    }
+
+    // Preview modules need the content component list before Nitro registers handlers.
+    nuxt.hook('modules:done', async () => {
+      await updateCollectionItems(await getPublicAssetLinks(nuxt))
 
       // Handle preview mode
       if (hasNuxtModule('nuxt-studio')) {
@@ -301,10 +307,19 @@ export default defineNuxtModule<ModuleOptions>({
         await setupPreviewWithAPI(options, nuxt, resolver, manifest)
       }
     })
+
+    // Nitro has applied every nitro:config hook and resolved the asset directories.
+    nuxt.hook('nitro:init', async (nitro) => {
+      const directories = getPublicAssetDirectories(nuxt, nitro.options.publicAssets)
+      const assets = await getPublicAssetLinks(nuxt, directories)
+      if (assets.checksum !== assetsChecksum) {
+        await updateCollectionItems(assets)
+      }
+    })
   },
 })
 
-async function processCollectionItems(nuxt: Nuxt, collections: ResolvedCollection[], options: ModuleOptions) {
+async function processCollectionItems(nuxt: Nuxt, collections: ResolvedCollection[], options: ModuleOptions, publicAssetLinks: PublicAssetLinks) {
   const collectionDump: Record<string, string[]> = {}
   const collectionChecksum: Record<string, string> = {}
   const collectionChecksumStructure: Record<string, string> = {}
@@ -315,7 +330,6 @@ async function processCollectionItems(nuxt: Nuxt, collections: ResolvedCollectio
   })
   const databaseContents = await db.fetchDevelopmentCache()
 
-  const publicAssetLinks = await getPublicAssetLinks(nuxt)
   const configHash = hash({
     publicAssetLinks: publicAssetLinks.checksum,
     mdcHighlight: (nuxt.options as unknown as { mdc: MDCModuleOptions }).mdc?.highlight,

@@ -14,7 +14,7 @@ import type { Manifest } from '../types/manifest'
 import { getLocalDatabase } from './database'
 import { generateCollectionInsert } from './collection'
 import { createParser } from './content'
-import { getPublicAssetLinks } from './content/public-assets'
+import { getPublicAssetDirectories, getPublicAssetLinks } from './content/public-assets'
 import { moduleTemplates } from './templates'
 import { getExcludedSourcePaths, parseSourceBase } from './source'
 import { createHooks } from 'hookable'
@@ -61,8 +61,9 @@ export const NuxtContentHMRUnplugin = createUnplugin((opts: HMRPluginOptions) =>
 })
 
 export function watchContents(nuxt: Nuxt, options: ModuleOptions, manifest: Manifest) {
-  const collectionParsers = {} as Record<string, Awaited<ReturnType<typeof createParser>>>
-  let publicAssetLinks: ReturnType<typeof getPublicAssetLinks> | undefined
+  const collectionParsers: Record<string, { checksum: string, parser: Awaited<ReturnType<typeof createParser>> }> = {}
+  let directories = getPublicAssetDirectories(nuxt)
+  let publicAssetLinks = getPublicAssetLinks(nuxt, directories)
 
   const collections = manifest.collections
   let db: Awaited<ReturnType<typeof getLocalDatabase>>
@@ -107,9 +108,71 @@ export function watchContents(nuxt: Nuxt, options: ModuleOptions, manifest: Mani
     },
   })
 
-  watcher.on('add', onChange)
-  watcher.on('change', onChange)
-  watcher.on('unlink', onRemove)
+  // Serialize content writes and asset-triggered reparses to keep the dump and cache in sync.
+  let pending = Promise.resolve()
+  function enqueue(task: () => Promise<void>) {
+    pending = pending.then(task).catch(error => logger.warn(error))
+  }
+
+  watcher.on('add', path => enqueue(() => onChange(path)))
+  watcher.on('change', path => enqueue(() => onChange(path)))
+  watcher.on('unlink', path => enqueue(() => onRemove(path)))
+
+  const buildDir = withTrailingSlash(resolve(nuxt.options.buildDir))
+  const sourceAssetDirs = () => [...new Set(directories.map(({ dir }) => dir))]
+    .filter(dir => !withTrailingSlash(dir).startsWith(buildDir))
+  let assetRefreshTimer: ReturnType<typeof setTimeout> | undefined
+  const scheduleAssetRefresh = () => {
+    clearTimeout(assetRefreshTimer)
+    assetRefreshTimer = setTimeout(() => enqueue(refreshPublicAssets), 50)
+  }
+  function watchAssetDirs(roots: string[]) {
+    return chokidar.watch(roots, { ignoreInitial: true, followSymlinks: false })
+      // Catch changes between the initial inventory and watcher setup.
+      .on('ready', scheduleAssetRefresh)
+      .on('add', scheduleAssetRefresh)
+      .on('unlink', scheduleAssetRefresh)
+  }
+  let watchedAssetDirs = sourceAssetDirs()
+  let assetWatcher = watchAssetDirs(watchedAssetDirs)
+
+  nuxt.hook('nitro:init', async (nitro) => {
+    directories = getPublicAssetDirectories(nuxt, nitro.options.publicAssets)
+    publicAssetLinks = getPublicAssetLinks(nuxt, directories)
+    const roots = sourceAssetDirs()
+    if (roots.length !== watchedAssetDirs.length || roots.some(dir => !watchedAssetDirs.includes(dir))) {
+      const previousWatcher = assetWatcher
+      watchedAssetDirs = roots
+      assetWatcher = watchAssetDirs(roots)
+      previousWatcher.removeAllListeners()
+      await previousWatcher.close()
+    }
+  })
+
+  async function refreshPublicAssets() {
+    const scannedDirectories = directories
+    const previous = await publicAssetLinks
+    const current = await getPublicAssetLinks(nuxt, scannedDirectories)
+    if (scannedDirectories !== directories) return
+    publicAssetLinks = Promise.resolve(current)
+    if (previous.checksum === current.checksum) return
+
+    // An unchanged Markdown file can gain or lose an external link as assets change.
+    // Remote or virtual content sources are not part of the development file watcher.
+    const files = await Promise.all(sourceMap.map(async ({ source, prefix }) => {
+      if (!prefix) return []
+      const keys = await source.getKeys?.() || []
+      return keys.filter(key => key.endsWith('.md')).map(key => join(prefix, key))
+    }))
+    for (const file of new Set(files.flat())) {
+      try {
+        await onChange(file)
+      }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      }
+    }
+  }
 
   async function onChange(pathOrError: string | Error) {
     if (pathOrError instanceof Error) {
@@ -148,7 +211,7 @@ export function watchContents(nuxt: Nuxt, options: ModuleOptions, manifest: Mani
           }
         }
 
-        const assets = await (publicAssetLinks ||= getPublicAssetLinks(nuxt))
+        const assets = await publicAssetLinks
         const checksum = getContentChecksum(assets.checksum + content!)
         const localCache = await db.fetchDevelopmentCacheForKey(keyInCollection)
 
@@ -156,10 +219,10 @@ export function watchContents(nuxt: Nuxt, options: ModuleOptions, manifest: Mani
 
         // If the local cache is not present or the checksum does not match, we need to parse the content
         if (!localCache || localCache?.checksum !== checksum) {
-          if (!collectionParsers[collection.name]) {
-            collectionParsers[collection.name] = await createParser(collection, nuxt, assets)
+          if (collectionParsers[collection.name]?.checksum !== assets.checksum) {
+            collectionParsers[collection.name] = { checksum: assets.checksum, parser: await createParser(collection, nuxt, assets) }
           }
-          const parser = collectionParsers[collection.name]!
+          const parser = collectionParsers[collection.name]!.parser
           parsedContent = await parser({
             id: keyInCollection,
             body: content!,
@@ -244,11 +307,12 @@ export function watchContents(nuxt: Nuxt, options: ModuleOptions, manifest: Mani
   }
 
   nuxt.hook('close', async () => {
-    if (watcher) {
-      watcher.removeAllListeners()
-      watcher.close()
-      db?.close()
-    }
+    clearTimeout(assetRefreshTimer)
+    watcher.removeAllListeners()
+    assetWatcher.removeAllListeners()
+    await Promise.all([watcher.close(), assetWatcher.close()])
+    await pending
+    db?.close()
   })
 }
 

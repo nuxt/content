@@ -12,11 +12,11 @@ export interface PublicAssetLinks {
   checksum: string
 }
 
-export async function getPublicAssetLinks(nuxt: Nuxt): Promise<PublicAssetLinks> {
-  const { rootDir, srcDir, serverDir, alias, app, nitro } = nuxt.options
+export function getPublicAssetDirectories(nuxt: Nuxt, publicAssets = nuxt.options.nitro?.publicAssets || []) {
+  const { rootDir, srcDir, serverDir, alias, nitro } = nuxt.options
   const layers = nuxt.options._layers ? getLayerDirectories(nuxt) : []
   const roots = layers.map(layer => ({ dir: layer.public, baseURL: '/' }))
-  for (const asset of nitro?.publicAssets || []) {
+  for (const asset of publicAssets) {
     if (!asset) continue
     const { dir, baseURL = '/' } = asset
     if (!dir || hasProtocol(baseURL, { acceptRelative: true })) continue
@@ -25,6 +25,10 @@ export async function getPublicAssetLinks(nuxt: Nuxt): Promise<PublicAssetLinks>
     roots.push({ dir: existsSync(source) ? source : resolve(rootDir, resolved), baseURL })
   }
 
+  return roots
+}
+
+export async function getPublicAssetLinks(nuxt: Nuxt, roots = getPublicAssetDirectories(nuxt)): Promise<PublicAssetLinks> {
   // Only enumerate configured public directories. Markdown hrefs never access the filesystem.
   const paths = await Promise.all(roots.map(async ({ dir, baseURL }) => {
     if (!dir || !existsSync(dir)) return []
@@ -33,7 +37,7 @@ export async function getPublicAssetLinks(nuxt: Nuxt): Promise<PublicAssetLinks>
   }))
 
   const files = new Set(paths.flat())
-  const baseURL = withTrailingSlash(app?.baseURL || '/')
+  const baseURL = withTrailingSlash(nuxt.options.app?.baseURL || '/')
   return { files, baseURL, checksum: hash({ files: [...files].sort(), baseURL }) }
 }
 

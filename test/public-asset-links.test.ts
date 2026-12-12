@@ -16,14 +16,16 @@ describe('markdown links to public assets', async () => {
 
     expect(link('Public file')).toContain('href="/docs/files/guide.txt?download=1#intro"')
     expect(link('Nitro file')).toContain('href="/docs/downloads/notes.txt"')
+    expect(link('Late Nitro file')).toContain('href="/docs/late-downloads/notes.txt"')
     expect(link('Missing file')).toContain('href="/docs/files/missing.txt"')
-    // The two existing assets get the external link prop in the content payload.
+    // The three existing assets get the external link prop in the content payload.
     // On same-origin links Nuxt does not emit a rel attribute for it.
-    expect((html.match(/"external":/g) || [])).toHaveLength(2)
+    expect((html.match(/"external":/g) || [])).toHaveLength(3)
     expect(link('Same-page fragment')).toContain('#downloads')
     expect(link('Outside file')).toContain('href="https://example.com/files/guide.txt"')
 
     expect(await $fetch('/docs/files/guide.txt')).toBe('public file fixture\n')
     expect(await $fetch('/docs/downloads/notes.txt')).toBe('nitro file fixture\n')
+    expect(await $fetch('/docs/late-downloads/notes.txt')).toBe('nitro file fixture\n')
   }, 30_000)
 })

@@ -4,6 +4,8 @@
 
 [Nitro file](/downloads/notes.txt)
 
+[Late Nitro file](/late-downloads/notes.txt)
+
 [Missing file](/files/missing.txt)
 
 [Same-page fragment](#downloads)
