@@ -27,12 +27,18 @@ vi.mock('@nuxt/kit', async importOriginal => ({
   updateTemplates: () => Promise.resolve(),
 }))
 
-test('reclassifies existing Markdown links when a public asset is added and removed', async () => {
+test.each([
+  { filename: 'guide.MD', rejectFirstFile: false },
+  { filename: 'guide.md', rejectFirstFile: true },
+])('refreshes public asset links in $filename (earlier parse failure: $rejectFirstFile)', async ({ filename, rejectFirstFile }) => {
   const rootDir = await fs.mkdtemp(join(tmpdir(), 'nuxt-content-public-asset-hmr-'))
   const contentDir = join(rootDir, 'content')
   const publicDir = join(rootDir, 'public')
   const lateDir = join(rootDir, 'late-assets')
-  const markdownPath = join(contentDir, 'index.md')
+  const markdownPath = join(contentDir, filename)
+  const firstFile = 'first.md'
+  let failFirstFile = false
+  let rejectedParses = 0
   const assetPath = join(lateDir, 'new.txt')
   const closeHooks: Array<() => unknown> = []
   const nitroHooks: Array<(nitro: { options: { publicAssets: Array<{ dir: string, baseURL: string }> } }) => unknown> = []
@@ -42,7 +48,12 @@ test('reclassifies existing Markdown links when a public asset is added and remo
       buildDir: join(rootDir, '.nuxt'),
       nitro: { publicAssets: [{ dir: publicDir, baseURL: '/files/' }] },
     },
-    callHook: () => Promise.resolve(),
+    async callHook(event: string, context?: { file: { id: string } }) {
+      if (event === 'content:file:beforeParse' && failFirstFile && context?.file.id.endsWith('/' + firstFile)) {
+        rejectedParses++
+        throw new Error('test hook rejects the first Markdown file')
+      }
+    },
     hook: (event: string, callback: (...args: never[]) => unknown) => {
       if (event === 'close') closeHooks.push(callback)
       if (event === 'nitro:init') nitroHooks.push(callback as typeof nitroHooks[number])
@@ -56,12 +67,15 @@ test('reclassifies existing Markdown links when a public asset is added and remo
     await fs.mkdir(publicDir)
     await fs.mkdir(lateDir)
     await fs.writeFile(markdownPath, '# Home\n')
-    const collection = resolveCollection('content', defineCollection({ type: 'page', source: '**/*.md' }))!
+    const collection = resolveCollection('content', defineCollection({ type: 'page', source: '**/*' }))!
     for (const stmt of generateCollectionTableDefinition(collection, { drop: true }).split('\n')) {
       await db.exec(stmt)
     }
     for (const source of collection.source!) {
       await source.prepare?.({ rootDir })
+      const getKeys = source.getKeys!
+      // Deliberately place the failing file before the one that should refresh.
+      source.getKeys = async () => (await getKeys()).sort()
     }
     const manifest: Manifest = { collections: [collection], dump: { content: [] }, checksum: {}, checksumStructure: {}, components: [] }
 
@@ -73,13 +87,19 @@ test('reclassifies existing Markdown links when a public asset is added and remo
       },
     })))
     await Promise.all(ready)
-    const sql = () => manifest.dump.content.join('\n')
+    const sql = () => manifest.dump.content.find(query => query.includes(`'content/${filename}'`)) || ''
+    if (rejectFirstFile) {
+      await fs.writeFile(join(contentDir, firstFile), '# First\n\n[First guide](/files/new.txt)\n')
+      await vi.waitFor(() => expect(manifest.dump.content.some(query => query.includes(`'content/${firstFile}'`))).toBe(true))
+      failFirstFile = true
+    }
     await fs.writeFile(markdownPath, '# Home\n\n[Read the guide](/files/new.txt)\n')
     await vi.waitFor(() => expect(sql()).toContain('/files/new.txt'))
     expect(sql()).not.toContain('"external":""')
 
     await fs.writeFile(assetPath, 'guide\n')
     await vi.waitFor(() => expect(sql()).toContain('"external":""'))
+    expect(rejectedParses).toBe(rejectFirstFile ? 1 : 0)
 
     await fs.unlink(assetPath)
     await vi.waitFor(() => expect(sql()).not.toContain('"external":""'))

@@ -162,14 +162,14 @@ export function watchContents(nuxt: Nuxt, options: ModuleOptions, manifest: Mani
     const files = await Promise.all(sourceMap.map(async ({ source, prefix }) => {
       if (!prefix) return []
       const keys = await source.getKeys?.() || []
-      return keys.filter(key => key.endsWith('.md')).map(key => join(prefix, key))
+      return keys.filter(key => /\.md$/i.test(key)).map(key => join(prefix, key))
     }))
     for (const file of new Set(files.flat())) {
       try {
         await onChange(file)
       }
       catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') logger.warn(error)
       }
     }
   }
