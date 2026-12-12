@@ -16,7 +16,9 @@ export async function getPublicAssetLinks(nuxt: Nuxt): Promise<PublicAssetLinks>
   const { rootDir, srcDir, serverDir, alias, app, nitro } = nuxt.options
   const layers = nuxt.options._layers ? getLayerDirectories(nuxt) : []
   const roots = layers.map(layer => ({ dir: layer.public, baseURL: '/' }))
-  for (const { dir, baseURL = '/' } of nitro?.publicAssets || []) {
+  for (const asset of nitro?.publicAssets || []) {
+    if (!asset) continue
+    const { dir, baseURL = '/' } = asset
     if (!dir || hasProtocol(baseURL, { acceptRelative: true })) continue
     const resolved = resolveAlias(dir, alias)
     const source = resolve(rootDir, srcDir, nitro?.srcDir || serverDir, resolved)

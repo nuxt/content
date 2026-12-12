@@ -1,5 +1,9 @@
+// @vitest-environment node
+
+import type { Nuxt } from '@nuxt/schema'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { resolvePublicAssetLink } from '../../src/utils/content/public-assets'
+import { getPublicAssetLinks, resolvePublicAssetLink } from '../../src/utils/content/public-assets'
 
 const assets = {
   baseURL: '/docs/',
@@ -27,5 +31,28 @@ describe('public asset link matching', () => {
     'https://example.com/downloads/manual.pdf',
   ])('does not classify %s as a known public path', (href) => {
     expect(resolvePublicAssetLink(href, assets)).toBeUndefined()
+  })
+})
+
+describe('configured public asset directories', () => {
+  it('skips undefined Nitro entries and still inventories valid directories', async () => {
+    const root = fileURLToPath(new URL('../fixtures/public-asset-links/', import.meta.url))
+    const nuxt = {
+      options: {
+        rootDir: root,
+        srcDir: root,
+        serverDir: root,
+        alias: {},
+        app: { baseURL: '/docs/' },
+        nitro: {
+          publicAssets: [
+            undefined,
+            { dir: './nitro-assets', baseURL: '/downloads/' },
+          ],
+        },
+      },
+    } as Nuxt
+
+    expect((await getPublicAssetLinks(nuxt)).files).toEqual(new Set(['/downloads/notes.txt']))
   })
 })
