@@ -91,7 +91,14 @@ export async function initiateValidatorsContext() {
     nuxtContentContext().set('valibot', await import('./schema/valibot'))
   }
   if (await isPackageInstalled('zod')) {
-    nuxtContentContext().set('zod3', await import('./schema/zod3'))
-    nuxtContentContext().set('zod4', await import('./schema/zod4'))
+    if (await isPackageInstalled('zod-to-json-schema')) {
+      nuxtContentContext().set('zod3', await import('./schema/zod3'))
+    }
+    try {
+      nuxtContentContext().set('zod4', await import('./schema/zod4'))
+    }
+    catch {
+      // Zod v3 installations without the `zod/v4` subpath
+    }
   }
 }
