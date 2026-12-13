@@ -4,7 +4,7 @@ import { refineContentFields } from './collection'
 import { fetchDatabase } from './api'
 import { createYielder } from './utils'
 import type { DatabaseAdapter, DatabaseBindParams } from '@nuxt/content'
-import { checksums, tables } from '#content/manifest'
+import { checksums, clientDatabaseCache, tables } from '#content/manifest'
 
 let db: Database
 let initPromise: Promise<Database> | undefined
@@ -202,7 +202,8 @@ async function loadCollectionDatabase(collectionKey: string) {
 
   const checksumKey = `content_${checksumId}`
   const dumpKey = `content_collection_${collectionKey}`
-  if (!import.meta.dev) {
+  const useLocalCache = !import.meta.dev && clientDatabaseCache
+  if (useLocalCache) {
     const cached = readLocalCache(checksumKey, dumpKey, expectedVersion)
     if (expectedVersion && cached !== null) {
       try {
@@ -224,12 +225,12 @@ async function loadCollectionDatabase(collectionKey: string) {
     dump = await parseDump(compressedDump)
   }
   catch (error) {
-    if (!import.meta.dev) clearLocalCache(checksumKey, dumpKey)
+    if (useLocalCache) clearLocalCache(checksumKey, dumpKey)
     throw error
   }
 
   const importedCleanly = await importDump(collectionKey, checksumId, dump)
-  if (!import.meta.dev && expectedVersion) {
+  if (useLocalCache && expectedVersion) {
     if (importedCleanly && matchesExpectedDumpMetadata(checksumId, expectedVersion)) {
       writeLocalCache(checksumKey, dumpKey, expectedVersion, compressedDump)
     }

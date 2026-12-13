@@ -150,7 +150,7 @@ export default defineNuxtModule<ModuleOptions>({
     addTemplate(fullDatabaseRawDumpTemplate(manifest))
     nuxt.options.alias = defu(nuxt.options.alias, {
       '#content/components': addTemplate(componentsManifestTemplate(manifest)).dst,
-      '#content/manifest': addTemplate(manifestTemplate(manifest)).dst,
+      '#content/manifest': addTemplate(manifestTemplate(manifest, options.experimental?.clientDatabaseCache)).dst,
     })
 
     // Add content types to Nuxt and Nitro

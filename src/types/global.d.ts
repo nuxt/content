@@ -7,6 +7,7 @@ interface ImportMeta {
 }
 
 declare module '#content/manifest' {
+  export const clientDatabaseCache: boolean
   const manifest: Record<string, unknown>
   const checksums: Record<string, string>
   const checksumsStructure: Record<string, string>

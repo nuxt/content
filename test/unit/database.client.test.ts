@@ -10,7 +10,9 @@ const { fetchDatabase, initializeSqlite } = vi.hoisted(() => ({
 }))
 vi.mock('../../src/runtime/internal/api', () => ({ fetchDatabase }))
 vi.mock('@sqlite.org/sqlite-wasm', () => ({ default: initializeSqlite }))
+let cacheEnabled = true
 vi.mock('#content/manifest', () => ({
+  get clientDatabaseCache() { return cacheEnabled },
   checksums: { test: 'v2', other: 'o1' },
   tables: { info: '_content_info', test: '_content_test', other: '_content_other', unversioned: '_content_unversioned' },
   default: {},
@@ -103,6 +105,7 @@ async function createAdapter(collection = 'test') {
 describe('client collection database cache', () => {
   beforeEach(async () => {
     vi.resetModules()
+    cacheEnabled = true
     local = createStorage()
     session = createStorage()
     vi.stubGlobal('window', { localStorage: local, sessionStorage: session })
@@ -124,6 +127,28 @@ describe('client collection database cache', () => {
 
     expect(await client.all(selectRows)).toEqual([{ title: 'cached' }])
     expect(fetchDatabase).not.toHaveBeenCalled()
+    expect(local.setItem).not.toHaveBeenCalled()
+  })
+
+  it('skips persistent storage and reuses the in-memory database when caching is disabled', async () => {
+    cacheEnabled = false
+    seedCache('v2', makeDump('v2', 'cached'))
+
+    expect(await client.all(selectRows)).toEqual([{ title: 'fresh' }])
+    expect(await client.first(selectRows)).toEqual({ title: 'fresh' })
+    expect(fetchDatabase).toHaveBeenCalledOnce()
+    expect(local.getItem).not.toHaveBeenCalled()
+    expect(local.setItem).not.toHaveBeenCalled()
+    expect(local.removeItem).not.toHaveBeenCalled()
+  })
+
+  it('leaves persistent storage untouched when caching is disabled and the fetched dump is invalid', async () => {
+    cacheEnabled = false
+    fetchDatabase.mockResolvedValueOnce(invalidJson)
+
+    await expect(client.all(selectRows)).rejects.toThrow()
+    expect(local.removeItem).not.toHaveBeenCalled()
+    expect(await client.all(selectRows)).toEqual([{ title: 'fresh' }])
     expect(local.setItem).not.toHaveBeenCalled()
   })
 
