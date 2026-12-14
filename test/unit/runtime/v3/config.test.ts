@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { comarkContent, type Source } from 'comark-content'
 import yaml from 'comark-content/plugins/yaml'
 import { readContentConfigSources } from '../../../../src/runtime/v3'
+import { filterSource } from '../../../../src/runtime/v3/config/sources'
 import fileMeta from '../../../../src/runtime/v3/server/file-meta'
 
 const configPath = fileURLToPath(new URL('../../../fixtures/content-config/content.config.ts', import.meta.url))
@@ -12,7 +13,7 @@ function loadSources() {
   return readContentConfigSources(configPath) as Record<FixtureCollection, Source> & Record<string, Source | undefined>
 }
 
-type FixtureCollection = 'agencies' | 'blog' | 'custom' | 'docs' | 'guide' | 'index' | 'landing' | 'raw' | 'remote'
+type FixtureCollection = 'agencies' | 'blog' | 'custom' | 'docs' | 'guide' | 'index' | 'landing' | 'localized' | 'raw' | 'remote'
 
 describe('readContentConfigSources', () => {
   it('creates one source per collection, skipping collections without a source', async () => {
@@ -25,6 +26,7 @@ describe('readContentConfigSources', () => {
       'guide',
       'index',
       'landing',
+      'localized',
       'raw',
       'remote',
       'single',
@@ -165,6 +167,32 @@ describe('readContentConfigSources', () => {
     expect(await sources.agencies.keys()).toEqual(['x.md'])
   })
 
+  it('enforces the include glob beyond its static directory', async () => {
+    const sources = loadSources()
+    // `blog/*` is shallow: `blog/drafts/secret.md` stays out.
+    expect((await sources.blog.keys()).sort()).toEqual(['a.md', 'b.md'])
+    // `enterprise/agencies/*.md` excludes nested files and other extensions.
+    expect(await sources.agencies.keys()).toEqual(['x.md'])
+    // A direct read cannot bypass the listing.
+    expect(await sources.blog.getItem('drafts/secret.md')).toBeNull()
+    expect(await sources.agencies.getItemRaw('notes.yml')).toBeNull()
+    expect(await sources.blog.getItem('a.md')).toContain('post a')
+  })
+
+  it('applies excludes with ancestor wildcards after rooting the source at the include directory', async () => {
+    const sources = loadSources()
+    // `i18n/*/private/**` must still match `private/notes.md` under `i18n/en`.
+    expect(await sources.localized.keys()).toEqual(['page.md'])
+    expect(await sources.localized.getItem('private/notes.md')).toBeNull()
+    const content = comarkContent('localized', { source: sources.localized })
+    expect((await content.list()).map(file => file.path)).toEqual(['/i18n/en/page'])
+  })
+
+  it('keeps files outside the include glob out of the collection', async () => {
+    const content = comarkContent('blog', { source: loadSources().blog, plugins: [yaml()] })
+    expect((await content.list()).map(file => file.path).sort()).toEqual(['/blog/a', '/blog/b'])
+  })
+
   it('builds a GitHub source for a `repository` descriptor', async () => {
     const sources = loadSources()
     // GitHub sources expose a raw byte reader in addition to the base surface.
@@ -186,5 +214,85 @@ describe('readContentConfigSources', () => {
     const cwd = fileURLToPath(new URL('../../../fixtures/content-config', import.meta.url))
     const sources = readContentConfigSources('content.config.ts', { cwd })
     expect(await sources.index!.keys()).toEqual(['index.yml'])
+  })
+})
+
+describe('filterSource', () => {
+  // A source rooted at `docs/en`, keyed relative to it.
+  const files: Record<string, string> = {
+    'a.md': 'a',
+    'nested/b.md': 'b',
+    'private/notes.md': 'private',
+    'data.yml': 'data',
+    '.hidden.md': 'hidden',
+  }
+
+  // Shaped like the `forge` source: `entries`, `withRef`, and `watch`.
+  function fakeSource(ref?: string): Source {
+    return {
+      prefix: '/docs',
+      keys: () => Object.keys(files),
+      entries: () => Object.keys(files).map(key => ({ key, hash: ref ?? 'sha' })),
+      getItem: key => files[key] ?? (null as unknown as string),
+      getItemRaw: key => files[key] ?? null,
+      watch: (callback) => {
+        for (const key of Object.keys(files)) callback('update', key)
+        return () => {}
+      },
+      withRef: next => fakeSource(next),
+    }
+  }
+
+  it('matches the include glob against the original path', async () => {
+    const source = filterSource(fakeSource(), { base: 'docs/en', include: 'docs/en/*.md' })
+    expect(source.prefix).toBe('/docs')
+    // `dot: true`, like v3.
+    expect(await source.keys()).toEqual(['a.md', '.hidden.md'])
+  })
+
+  it('matches exclude globs with ancestor wildcards against the original path', async () => {
+    const source = filterSource(fakeSource(), { base: 'docs/en', include: 'docs/en/**', exclude: ['docs/*/private/**'] })
+    expect(await source.keys()).toEqual(['a.md', 'nested/b.md', 'data.yml', '.hidden.md'])
+  })
+
+  it('applies excludes to a source without an include glob', async () => {
+    const source = filterSource(fakeSource(), { base: 'docs/en', exclude: ['**/private/**'] })
+    expect(await source.keys()).not.toContain('private/notes.md')
+  })
+
+  it('narrows entries, reads, and watch events', async () => {
+    const source = filterSource(fakeSource(), { base: 'docs/en', include: 'docs/en/**/*.md', exclude: ['docs/*/private/**'] })
+    expect((await source.entries!()).map(entry => entry.key)).toEqual(['a.md', 'nested/b.md', '.hidden.md'])
+    expect(await source.getItem('a.md')).toBe('a')
+    expect(await source.getItem('private/notes.md')).toBeNull()
+    expect(await source.getItemRaw('private/notes.md')).toBeNull()
+    expect(await source.getItemRaw('data.yml')).toBeNull()
+
+    const seen: string[] = []
+    await source.watch!((_event, key) => seen.push(key))
+    expect(seen).toEqual(['a.md', 'nested/b.md', '.hidden.md'])
+  })
+
+  it('keeps the filter on a source pinned with `withRef`', async () => {
+    const pinned = filterSource(fakeSource(), { base: 'docs/en', include: 'docs/en/*.md', exclude: ['docs/*/.hidden.md'] }).withRef!('v1')
+    expect(await pinned.keys()).toEqual(['a.md'])
+    expect(await pinned.entries!()).toEqual([{ key: 'a.md', hash: 'v1' }])
+    expect(await pinned.getItem('private/notes.md')).toBeNull()
+  })
+
+  it('ignores a leading `./` in the base, like v3', async () => {
+    const source = filterSource(fakeSource(), { base: './docs/en', include: './docs/en/*.md', exclude: ['docs/en/.hidden.md'] })
+    expect(await source.keys()).toEqual(['a.md'])
+  })
+
+  it('maps a single-file source to its own path', async () => {
+    const single: Source = { keys: () => ['a.md'], getItem: () => 'a', getItemRaw: () => 'a' }
+    expect(await filterSource(single, { base: 'docs/a.md', single: true, exclude: ['docs/*.md'] }).keys()).toEqual([])
+    expect(await filterSource(single, { base: 'docs/a.md', single: true, exclude: ['blog/*.md'] }).keys()).toEqual(['a.md'])
+  })
+
+  it('returns the source unchanged without include or exclude', () => {
+    const source = fakeSource()
+    expect(filterSource(source, { base: 'docs/en' })).toBe(source)
   })
 })
