@@ -16,7 +16,6 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic:
     ...names.map(name => `${CONTENT_BASE_PATH}/manifest/${name}.json`),
     ...names.map(name => `${CONTENT_BASE_PATH}/snapshot/${name}.json`),
   ])
-  nuxt.options.vite.define = defu(nuxt.options.vite.define, { 'import.meta.content.follow': '[]' })
   if (nuxt.options.dev) return
 
   // Only the handler answers `at/<ref>/…`: a file from the build would shadow the commit it serves.
@@ -28,7 +27,6 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic:
     nitro.options.serverAssets.push({ baseName: 'content', dir })
     // A static host only has the build's commit.
     const follow = nitro.options.static ? [] : options.following
-    nuxt.options.vite.define!['import.meta.content.follow'] = JSON.stringify(follow)
     nitro.hooks.hook('prerender:generate', async (route) => {
       if (!route.route.startsWith(`${CONTENT_BASE_PATH}/`)) return
       const name = route.route.split('/').pop()!.replace(/\.json$/, '')
