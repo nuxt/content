@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs'
 import { resolve } from 'node:path'
 import picomatch from 'picomatch'
 import fsSource from 'comark-content/sources/fs'
@@ -98,13 +99,16 @@ function mergeSources(children: Source[], schema?: JsonSchema): PrefixedSource {
 }
 
 function toSource(descriptor: ResolvedSourceDescriptor, schema?: JsonSchema): Source {
-  const base = splitGlob(descriptor.include)
-  const remainder = globRemainder(descriptor.include, base)
-  const rebasedExclude = rebaseExclude(descriptor.exclude, base)
+  const { include, exclude } = descriptor
+  const base = splitGlob(include)
+  const isGlob = base !== include
   // Our zod → JSON Schema conversion is approximate; the schema drives types and
   // query columns. Runtime validation is opt-in via the schema-validation plugin.
   const schemaOptions = schema ? { schema } : {}
 
+  // `include` and `exclude` are enforced by `filterSource` against the original
+  // paths, not passed down: the sources only see keys relative to `base`, where
+  // a v3 exclude such as `docs/*/private/**` can no longer match.
   if (descriptor.repository) {
     const { repo, branch, dir } = parseRepository(descriptor.repository)
     return filterSource(forgeSource({
@@ -113,30 +117,53 @@ function toSource(descriptor: ResolvedSourceDescriptor, schema?: JsonSchema): So
       ...(branch ? { ref: branch } : {}),
       path: [dir, base].filter(Boolean).join('/'),
       prefix: descriptor.prefix,
-      exclude: rebasedExclude,
       ...schemaOptions,
-    }), remainder)
+    }), { base, include: isGlob ? include : undefined, exclude })
   }
 
-  return filterSource(fsSource(resolve(descriptor.cwd!, base), {
+  const path = resolve(descriptor.cwd!, base)
+  const single = !isGlob && isFile(path)
+  return filterSource(fsSource(path, {
     prefix: descriptor.prefix,
-    exclude: rebasedExclude,
+    single,
     ...schemaOptions,
-  }), remainder)
+  }), { base, single, include: isGlob ? include : undefined, exclude })
+}
+
+export interface SourceFilter {
+  /** The static directory the source is rooted at, relative to the v3 `cwd` (or the file itself when `single`). */
+  base: string
+  /** The source is a single file, whose only key is the basename of `base`. */
+  single?: boolean
+  /** The v3 `include` glob, relative to the v3 `cwd`. */
+  include?: string
+  /** The v3 `exclude` globs, relative to the v3 `cwd`. */
+  exclude?: string[]
 }
 
 /**
- * Narrow `source` to the keys matching `pattern` (relative to the source base).
- * The source lists its base recursively, so without this a v3 `docs/*.md` would
- * serve, and publish, every file under `docs/`. Every read path is filtered, not
- * only the listing, so a direct key lookup cannot reach a file outside the glob.
+ * Narrow `source` to the keys v3 would have served. The source lists `base`
+ * recursively and keys files relative to it, so each key is mapped back to its
+ * path relative to the v3 `cwd` and checked against the original `include` and
+ * `exclude` globs. Without this a v3 `docs/*.md` would serve, and publish, every
+ * file under `docs/`. Every read path is filtered, not only the listing, so a
+ * direct key lookup cannot reach a file outside the globs.
  */
-export function filterSource<T extends Source>(source: T, pattern: string | undefined): T {
-  if (!pattern) {
+export function filterSource<T extends Source>(source: T, filter: SourceFilter): T {
+  const { base, single, include, exclude } = filter
+  if (!include && !exclude?.length) {
     return source
   }
   // `dot: true` matches v3, which globbed with tinyglobby's `dot: true`.
-  const matches = picomatch(pattern, { dot: true })
+  const included = include ? picomatch(include, { dot: true }) : null
+  const excluded = exclude?.length ? picomatch(exclude, { dot: true }) : null
+  // picomatch ignores a leading `./` in patterns but not in tested paths, and v3
+  // stripped it from `include` too.
+  const root = base.replace(/^(?:\.(?:\/|$))+/, '')
+  const matches = (key: string): boolean => {
+    const path = single ? root : root ? `${root}/${key}` : key
+    return (!included || included(path)) && !excluded?.(path)
+  }
   const { keys, entries, getItem, getItemRaw, watch, withRef } = source
   return {
     ...source,
@@ -145,7 +172,17 @@ export function filterSource<T extends Source>(source: T, pattern: string | unde
     getItem: async (key: string) => (matches(key) ? getItem(key) : null as unknown as string),
     getItemRaw: async (key: string) => (matches(key) ? getItemRaw(key) : null),
     ...(watch ? { watch: (callback: Parameters<typeof watch>[0]) => watch((event, key) => matches(key) && callback(event, key)) } : {}),
-    ...(withRef ? { withRef: (ref: string) => filterSource(withRef(ref), pattern) } : {}),
+    ...(withRef ? { withRef: (ref: string) => filterSource(withRef(ref), filter) } : {}),
+  }
+}
+
+/** Whether `path` is an existing file, decided the same way as the `fs` source. */
+function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile()
+  }
+  catch {
+    return false
   }
 }
 
@@ -156,8 +193,8 @@ export const GLOB_CHARS = /[*?{}[\]()!]/
  * `docs/**\/*` → base `docs`; `index.yml` → base `index.yml` (a single-file
  * source, which the `fs` factory detects on its own).
  *
- * The source lists the base recursively; {@link globRemainder} gives the rest of
- * the pattern, which {@link filterSource} enforces on top of it.
+ * The source lists the base recursively; {@link filterSource} enforces the full
+ * pattern on top of it.
  */
 export function splitGlob(pattern: string): string {
   const segments = pattern.split('/')
@@ -169,26 +206,6 @@ export function splitGlob(pattern: string): string {
     staticSegments.push(segment)
   }
   return staticSegments.join('/')
-}
-
-/** The part of `pattern` after its static `base`, or `undefined` when the pattern has no glob. */
-export function globRemainder(pattern: string, base: string): string | undefined {
-  if (pattern === base) {
-    return undefined
-  }
-  return base ? pattern.slice(base.length + 1) : pattern
-}
-
-/** Rewrite v3 excludes (relative to the include root) to be relative to `base`. */
-function rebaseExclude(exclude: string[] | undefined, base: string): string[] | undefined {
-  if (!exclude?.length) {
-    return undefined
-  }
-  if (!base) {
-    return exclude
-  }
-  const stripPrefix = `${base}/`
-  return exclude.map(pattern => (pattern.startsWith(stripPrefix) ? pattern.slice(stripPrefix.length) : pattern))
 }
 
 /** Parse a `github.com/<owner>/<repo>[/tree/<branch>[/<dir>]]` URL. */
