@@ -66,7 +66,7 @@ export default async function loadDatabaseAdapter(config: RuntimeConfig['content
 }
 
 const checkDatabaseIntegrity = new Map<string, boolean>()
-const integrityCheckPromise = new Map<string, Promise<void> | null>()
+const integrityCheckPromise = new Map<string, Promise<void>>()
 export async function checkAndImportDatabaseIntegrity(event: ContentEvent, collection: string, config: RuntimeConfig['content']): Promise<void> {
   if (checkDatabaseIntegrity.get(collection) !== false) {
     checkDatabaseIntegrity.set(collection, false)
@@ -74,6 +74,8 @@ export async function checkAndImportDatabaseIntegrity(event: ContentEvent, colle
       const _integrityCheck = _checkAndImportDatabaseIntegrity(event, collection, checksums[collection]!, checksumsStructure[collection]!, config)
         .then((isValid) => {
           checkDatabaseIntegrity.set(collection, !isValid)
+          // Clear in the same turn as the flag update so a retry cannot observe a stale entry
+          integrityCheckPromise.delete(collection)
         })
         .catch((error) => {
           console.error('Database integrity check failed', error)
@@ -85,8 +87,9 @@ export async function checkAndImportDatabaseIntegrity(event: ContentEvent, colle
     }
   }
 
-  if (integrityCheckPromise.has(collection)) {
-    await integrityCheckPromise.get(collection)!
+  const pending = integrityCheckPromise.get(collection)
+  if (pending) {
+    await pending
   }
 }
 
