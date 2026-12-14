@@ -100,7 +100,7 @@ readonly content: {
 readonly compatibilityVersion: 3 | 4
 /** Names of the content instances, defined for \`app/content.ts\` and \`app/content.worker.ts\` in the app build. */
 readonly sources: string[]
-/** Instances \`app/content.ts\` reads at the commit the server serves: those following a branch, on a host with a server. */
+/** Instances whose handler routes redirect to the live commit: those following a branch, on a host with a server. */
 readonly follow: string[]
 ${contentMeta}/** Resolved \`content.build.markdown.highlight\` options, \`false\` when highlighting is disabled. */
 readonly highlight: false | { themes: { light?: string, dark?: string }, langs: string[] }

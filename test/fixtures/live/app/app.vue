@@ -1,17 +1,17 @@
 <script setup lang="ts">
 const worker = useNuxtContentWorker()
-const mounted = ref(false)
-onMounted(() => {
-  Object.assign(window, { __worker: worker, __content: content })
-  mounted.value = true
+const titles = ref<string>()
+
+onMounted(async () => {
+  Object.assign(window, { __content: content })
+  // `?idle` leaves the first read to the test.
+  titles.value = location.search === '?idle' ? '[]' : JSON.stringify([(await worker.get('/'))?.meta.title, (await content.get('/'))?.meta.title])
 })
 </script>
 
 <template>
-  <div
-    v-if="mounted"
-    id="mounted"
-  >
-    mounted
-  </div>
+  <pre
+    v-if="titles"
+    id="titles"
+  >{{ titles }}</pre>
 </template>

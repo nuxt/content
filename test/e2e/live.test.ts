@@ -1,5 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync } from 'node:fs'
-import type { Server } from 'node:http'
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,9 +33,8 @@ describe('a source following a branch, with a shared cache driver', async () => 
       changed: ['/', '/new'],
       removed: ['/old'],
       navigation: true,
-      // Under the module's base path, for a site to purge and warm its CDN.
       urls: {
-        purge: ['head.json', 'head/default.json', 'manifest.json', 'manifest/default.json', 'snapshot/default.json', 'navigation', 'get/', 'get/new', 'get/old'].map(path => `/__nuxt_content/${path}`),
+        purge: ['manifest.json', 'manifest/default.json', 'snapshot/default.json', 'navigation', 'get/', 'get/new', 'get/old'].map(path => `/__nuxt_content/${path}`),
         warm: ['/__nuxt_content/at/d3/manifest/default.json', '/__nuxt_content/at/d3/snapshot/default.json'],
       },
     })
@@ -52,35 +50,58 @@ describe('a source following a branch, with a shared cache driver', async () => 
 
   it('publishes no manifest or snapshot from the build, which the CDN would serve in front of the live commit', () => {
     const dir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'static/__nuxt_content')
-    expect(['manifest.json', 'manifest/default.json', 'snapshot/default.json', 'head.json', 'head/default.json', 'at'].filter(file => existsSync(join(dir, file)))).toEqual([])
+    expect(['manifest.json', 'manifest/default.json', 'snapshot/default.json', 'at'].filter(file => existsSync(join(dir, file)))).toEqual([])
+  })
+
+  // The handler redirects them to `at/<ref>/…`, which the prerender doesn't follow.
+  it('stores the build commit\'s manifest and snapshot in the server assets, for cold starts', () => {
+    const dir = join(useTestContext().nuxt!.options.buildDir, 'content/prerender')
+    const read = (file: string) => JSON.parse(readFileSync(join(dir, file), 'utf8'))
+    expect([read('manifest.json').ref, read('default/manifest.json').ref, read('default/snapshot.json').ref]).toEqual(['d1', 'd1', 'd1'])
   })
 
   it('reads the pushed commit in the browser after `refresh()`, from the worker and `app/content.ts`', { timeout: 60_000 }, async () => {
     const fn = await start()
-    // The CDN: the build's static files, then the function.
-    const cdn: Server = serveStatic(join(useTestContext().nuxt!.options.nitro.output!.dir!, 'static'), fn.url)
+    const cdn = serveStatic(join(useTestContext().nuxt!.options.nitro.output!.dir!, 'static'), fn.url)
     await new Promise<void>(resolve => cdn.listen(0, '127.0.0.1', resolve))
     const browser = await chromium.launch()
     afterAll(async () => {
       await browser.close()
       cdn.close()
     })
+    const origin = `http://127.0.0.1:${(cdn.address() as { port: number }).port}`
     const read = async () => {
       const page = await browser.newPage()
-      await page.goto(`http://127.0.0.1:${(cdn.address() as { port: number }).port}/`)
-      await page.locator('#mounted').waitFor()
-      type Reader = { get: (key: string) => Promise<{ meta: { title: string } } | null> }
-      const titles = await page.evaluate(async () => {
-        const { __worker, __content } = window as unknown as { __worker: Reader, __content: Reader }
-        return [(await __worker.get('/'))?.meta.title, (await __content.get('/'))?.meta.title]
-      })
+      await page.goto(`${origin}/`)
+      const titles = JSON.parse(await page.locator('#titles').textContent() ?? '')
       const worker = await page.workers()[0]!.evaluate(() => performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname).filter(path => path.endsWith('.json')))
+      // Answered by the handler, not a file of the build.
+      const redirect = await fetch(`${origin}/__nuxt_content/snapshot/default.json`, { redirect: 'manual' }).then(response => [response.status, response.headers.get('location')])
       await page.close()
-      return { titles, worker }
+      return { titles, worker, redirect }
     }
 
-    expect(await read()).toEqual({ titles: ['Docs at d1', 'Docs at d1'], worker: ['/__nuxt_content/head/default.json', '/__nuxt_content/at/d1/manifest/default.json', '/__nuxt_content/at/d1/snapshot/default.json'] })
+    expect(await read()).toEqual({ titles: ['Docs at d1', 'Docs at d1'], worker: ['/__nuxt_content/snapshot/default.json'], redirect: [302, '../at/d1/snapshot/default.json'] })
     await push(fn.url, 'd3')
-    expect(await read()).toEqual({ titles: ['Docs at d3', 'Docs at d3'], worker: ['/__nuxt_content/head/default.json', '/__nuxt_content/at/d3/manifest/default.json', '/__nuxt_content/at/d3/snapshot/default.json'] })
+    expect(await read()).toEqual({ titles: ['Docs at d3', 'Docs at d3'], worker: ['/__nuxt_content/snapshot/default.json'], redirect: [302, '../at/d3/snapshot/default.json'] })
+  })
+
+  // A manifest loaded before a push and bodies after it would list one commit and read another.
+  it('keeps `app/content.ts` on one commit when a push lands between its first list and its first read', { timeout: 60_000 }, async () => {
+    const fn = await start()
+    const cdn = serveStatic(join(useTestContext().nuxt!.options.nitro.output!.dir!, 'static'), fn.url)
+    await new Promise<void>(resolve => cdn.listen(0, '127.0.0.1', resolve))
+    const browser = await chromium.launch()
+    afterAll(async () => {
+      await browser.close()
+      cdn.close()
+    })
+    const page = await browser.newPage()
+    await page.goto(`http://127.0.0.1:${(cdn.address() as { port: number }).port}/?idle`)
+    await page.locator('#titles').waitFor()
+    type Content = { list: () => Promise<{ path: string }[]>, get: (path: string) => Promise<{ meta: { title: string } } | null> }
+    expect(await page.evaluate(async () => (await (window as unknown as { __content: Content }).__content.list()).map(doc => doc.path))).toEqual(['/', '/old'])
+    await push(fn.url, 'd3')
+    expect(await page.evaluate(async () => (await (window as unknown as { __content: Content }).__content.get('/'))?.meta.title)).toBe('Docs at d1')
   })
 })
