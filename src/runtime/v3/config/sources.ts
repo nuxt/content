@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import picomatch from 'picomatch'
 import fsSource from 'comark-content/sources/fs'
 import forgeSource from 'comark-content/sources/forge'
 import { github } from 'forges/github'
@@ -98,6 +99,7 @@ function mergeSources(children: Source[], schema?: JsonSchema): PrefixedSource {
 
 function toSource(descriptor: ResolvedSourceDescriptor, schema?: JsonSchema): Source {
   const base = splitGlob(descriptor.include)
+  const remainder = globRemainder(descriptor.include, base)
   const rebasedExclude = rebaseExclude(descriptor.exclude, base)
   // Our zod → JSON Schema conversion is approximate; the schema drives types and
   // query columns. Runtime validation is opt-in via the schema-validation plugin.
@@ -105,7 +107,7 @@ function toSource(descriptor: ResolvedSourceDescriptor, schema?: JsonSchema): So
 
   if (descriptor.repository) {
     const { repo, branch, dir } = parseRepository(descriptor.repository)
-    return forgeSource({
+    return filterSource(forgeSource({
       provider: github(),
       repo,
       ...(branch ? { ref: branch } : {}),
@@ -113,26 +115,49 @@ function toSource(descriptor: ResolvedSourceDescriptor, schema?: JsonSchema): So
       prefix: descriptor.prefix,
       exclude: rebasedExclude,
       ...schemaOptions,
-    })
+    }), remainder)
   }
 
-  return fsSource(resolve(descriptor.cwd!, base), {
+  return filterSource(fsSource(resolve(descriptor.cwd!, base), {
     prefix: descriptor.prefix,
     exclude: rebasedExclude,
     ...schemaOptions,
-  })
+  }), remainder)
+}
+
+/**
+ * Narrow `source` to the keys matching `pattern` (relative to the source base).
+ * The source lists its base recursively, so without this a v3 `docs/*.md` would
+ * serve, and publish, every file under `docs/`. Every read path is filtered, not
+ * only the listing, so a direct key lookup cannot reach a file outside the glob.
+ */
+export function filterSource<T extends Source>(source: T, pattern: string | undefined): T {
+  if (!pattern) {
+    return source
+  }
+  // `dot: true` matches v3, which globbed with tinyglobby's `dot: true`.
+  const matches = picomatch(pattern, { dot: true })
+  const { keys, entries, getItem, getItemRaw, watch, withRef } = source
+  return {
+    ...source,
+    keys: async () => (await keys()).filter(key => matches(key)),
+    ...(entries ? { entries: async () => (await entries()).filter(entry => matches(entry.key)) } : {}),
+    getItem: async (key: string) => (matches(key) ? getItem(key) : null as unknown as string),
+    getItemRaw: async (key: string) => (matches(key) ? getItemRaw(key) : null),
+    ...(watch ? { watch: (callback: Parameters<typeof watch>[0]) => watch((event, key) => matches(key) && callback(event, key)) } : {}),
+    ...(withRef ? { withRef: (ref: string) => filterSource(withRef(ref), pattern) } : {}),
+  }
 }
 
 export const GLOB_CHARS = /[*?{}[\]()!]/
 
 /**
- * Split an `include` glob into its static directory (used as the source base)
- * and the remaining glob. `docs/**\/*` → base `docs`; `index.yml` → base
- * `index.yml` (a single-file source, which the `fs` factory detects on its own).
+ * Split an `include` glob into its static directory (used as the source base).
+ * `docs/**\/*` → base `docs`; `index.yml` → base `index.yml` (a single-file
+ * source, which the `fs` factory detects on its own).
  *
- * The base scopes the source to a directory; the glob remainder is dropped, so
- * Comark reads everything under it recursively (a shallow `dir/*` behaves like
- * `dir/**`). `exclude` and Comark's per-extension parsers narrow it from there.
+ * The source lists the base recursively; {@link globRemainder} gives the rest of
+ * the pattern, which {@link filterSource} enforces on top of it.
  */
 export function splitGlob(pattern: string): string {
   const segments = pattern.split('/')
@@ -144,6 +169,14 @@ export function splitGlob(pattern: string): string {
     staticSegments.push(segment)
   }
   return staticSegments.join('/')
+}
+
+/** The part of `pattern` after its static `base`, or `undefined` when the pattern has no glob. */
+export function globRemainder(pattern: string, base: string): string | undefined {
+  if (pattern === base) {
+    return undefined
+  }
+  return base ? pattern.slice(base.length + 1) : pattern
 }
 
 /** Rewrite v3 excludes (relative to the include root) to be relative to `base`. */

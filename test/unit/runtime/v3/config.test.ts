@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest'
 import { comarkContent, type Source } from 'comark-content'
 import yaml from 'comark-content/plugins/yaml'
 import { readContentConfigSources } from '../../../../src/runtime/v3'
+import { filterSource, globRemainder, splitGlob } from '../../../../src/runtime/v3/config/sources'
 import fileMeta from '../../../../src/runtime/v3/server/file-meta'
 
 const configPath = fileURLToPath(new URL('../../../fixtures/content-config/content.config.ts', import.meta.url))
@@ -165,6 +166,23 @@ describe('readContentConfigSources', () => {
     expect(await sources.agencies.keys()).toEqual(['x.md'])
   })
 
+  it('enforces the include glob beyond its static directory', async () => {
+    const sources = loadSources()
+    // `blog/*` is shallow: `blog/drafts/secret.md` stays out.
+    expect((await sources.blog.keys()).sort()).toEqual(['a.md', 'b.md'])
+    // `enterprise/agencies/*.md` excludes nested files and other extensions.
+    expect(await sources.agencies.keys()).toEqual(['x.md'])
+    // A direct read cannot bypass the listing.
+    expect(await sources.blog.getItem('drafts/secret.md')).toBeNull()
+    expect(await sources.agencies.getItemRaw('notes.yml')).toBeNull()
+    expect(await sources.blog.getItem('a.md')).toContain('post a')
+  })
+
+  it('keeps files outside the include glob out of the collection', async () => {
+    const content = comarkContent('blog', { source: loadSources().blog, plugins: [yaml()] })
+    expect((await content.list()).map(file => file.path).sort()).toEqual(['/blog/a', '/blog/b'])
+  })
+
   it('builds a GitHub source for a `repository` descriptor', async () => {
     const sources = loadSources()
     // GitHub sources expose a raw byte reader in addition to the base surface.
@@ -186,5 +204,71 @@ describe('readContentConfigSources', () => {
     const cwd = fileURLToPath(new URL('../../../fixtures/content-config', import.meta.url))
     const sources = readContentConfigSources('content.config.ts', { cwd })
     expect(await sources.index!.keys()).toEqual(['index.yml'])
+  })
+})
+
+describe('globRemainder', () => {
+  it.each([
+    ['docs/*.md', '*.md'],
+    ['docs/**/*', '**/*'],
+    ['**/*.md', '**/*.md'],
+    ['{docs,blog}/**', '{docs,blog}/**'],
+    ['a/b/*.{md,yml}', '*.{md,yml}'],
+  ])('%s → %s', (pattern, remainder) => {
+    expect(globRemainder(pattern, splitGlob(pattern))).toBe(remainder)
+  })
+
+  it('has no remainder for a glob-less include', () => {
+    expect(globRemainder('docs/a.md', splitGlob('docs/a.md'))).toBeUndefined()
+  })
+})
+
+describe('filterSource', () => {
+  const files: Record<string, string> = {
+    'a.md': 'a',
+    'nested/private.md': 'private',
+    'data.yml': 'data',
+    '.hidden.md': 'hidden',
+  }
+
+  function fakeSource(ref?: string): Source {
+    return {
+      prefix: '/docs',
+      keys: () => Object.keys(files),
+      entries: () => Object.keys(files).map(key => ({ key, hash: ref ?? 'sha' })),
+      getItem: key => files[key] ?? (null as unknown as string),
+      getItemRaw: key => files[key] ?? null,
+      watch: (callback) => {
+        for (const key of Object.keys(files)) callback('update', key)
+        return () => {}
+      },
+      withRef: next => fakeSource(next),
+    }
+  }
+
+  it('narrows keys, entries, reads, and watch events', async () => {
+    const source = filterSource(fakeSource(), '*.md')
+    expect(source.prefix).toBe('/docs')
+    // `dot: true`, like v3.
+    expect(await source.keys()).toEqual(['a.md', '.hidden.md'])
+    expect((await source.entries!()).map(entry => entry.key)).toEqual(['a.md', '.hidden.md'])
+    expect(await source.getItem('a.md')).toBe('a')
+    expect(await source.getItem('nested/private.md')).toBeNull()
+    expect(await source.getItemRaw('data.yml')).toBeNull()
+
+    const seen: string[] = []
+    await source.watch!((_event, key) => seen.push(key))
+    expect(seen).toEqual(['a.md', '.hidden.md'])
+  })
+
+  it('keeps the filter on a source pinned with `withRef`', async () => {
+    const pinned = filterSource(fakeSource(), '*.md').withRef!('v1')
+    expect(await pinned.keys()).toEqual(['a.md', '.hidden.md'])
+    expect(await pinned.entries!()).toEqual([{ key: 'a.md', hash: 'v1' }, { key: '.hidden.md', hash: 'v1' }])
+  })
+
+  it('returns the source unchanged without a pattern', () => {
+    const source = fakeSource()
+    expect(filterSource(source, undefined)).toBe(source)
   })
 })

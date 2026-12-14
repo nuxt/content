@@ -63,7 +63,8 @@
     "comark-content": "https://pkg.pr.new/comark-content@1f3ff27",
     "defu": "^6.1.7",
     "forges": "^0.4.1",
-    "jiti": "^2.7.0"
+    "jiti": "^2.7.0",
+    "picomatch": "^4.0.7"
   },
   "devDependencies": {
     "@comark/plugin-shiki": "^0.10.0",
@@ -74,6 +75,7 @@
     "@nuxt/test-utils": "^4.4.0",
     "@nuxt/ui": "^4.13.1",
     "@types/node": "latest",
+    "@types/picomatch": "^4.0.3",
     "changelogen": "^0.6.2",
     "eslint": "^10.16.0",
     "nuxt": "^4.7.1",
