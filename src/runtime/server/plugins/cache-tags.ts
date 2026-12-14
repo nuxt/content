@@ -38,7 +38,8 @@ async function cacheTags(reads: Reads) {
   let tags = [...reads.tags]
   await useServerHooks().callHook('content:cache-tags', tags, { event: reads.event! })
   // Fitted after the hook, which can add tags. `refresh()` returns `content:query` when a document changes and `content` without a baseline.
-  if (tags.length > MAX_TAGS || tags.some(tag => encoder.encode(tag).length > MAX_TAG_BYTES)) tags = ['content', 'content:query']
+  // A comma, which path tags keep, would split the tag in a comma-separated list.
+  if (tags.length > MAX_TAGS || tags.some(tag => tag.includes(',') || encoder.encode(tag).length > MAX_TAG_BYTES)) tags = ['content', 'content:query']
   // Read Vercel's request context directly to avoid a `@vercel/functions` dependency.
   const vercel = (globalThis as { [key: symbol]: { get?: () => { addCacheTag?: (tags: string[]) => Promise<void> } } | undefined })[Symbol.for('@vercel/request-context')]
   if (tags.length) await vercel?.get?.()?.addCacheTag?.(tags)
