@@ -6,6 +6,7 @@ import { afterAll, describe, it, expect } from 'vitest'
 import { chromium } from 'playwright-core'
 import { setup, useTestContext } from '@nuxt/test-utils/e2e'
 import { readArtifact, type CacheArtifact, type Manifest } from 'comark-content'
+import type { NuxtContentWorker } from '../../src/runtime/app/worker/client'
 import { serveStatic } from '../fixtures/static-server'
 import { startVercelFunction } from '../fixtures/vercel-function'
 
@@ -14,16 +15,15 @@ describe('a hub of sources that each follow a branch', async () => {
     rootDir: fileURLToPath(new URL('../fixtures/live-hub', import.meta.url)),
     server: false,
   })
+  const output = () => useTestContext().nuxt!.options.nitro.output!.dir!
   const servers: Awaited<ReturnType<typeof startVercelFunction>>[] = []
   afterAll(() => servers.forEach(server => server.stop()))
   const start = async () => {
-    const server = await startVercelFunction(useTestContext().nuxt!.options.nitro.output!.dir!, { LIVE_CACHE_DIR: mkdtempSync(join(tmpdir(), 'nuxt-content-live-hub-')) })
+    const server = await startVercelFunction(output(), { LIVE_CACHE_DIR: mkdtempSync(join(tmpdir(), 'nuxt-content-live-hub-')) })
     servers.push(server)
     return server
   }
   const push = (url: string, repo: string, head: string) => fetch(`${url}/api/push`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ repo, head }) })
-
-  const output = () => useTestContext().nuxt!.options.nitro.output!.dir!
   const paths = async (artifact: CacheArtifact) => Object.keys((await readArtifact<Manifest>(artifact)).items).sort()
 
   it('publishes each instance under `at/<sha>/` of its own build commit, and no merged manifest', () => {
@@ -43,7 +43,6 @@ describe('a hub of sources that each follow a branch', async () => {
 
   it('reads each instance at its live commit in the worker, after a push to one repository', { timeout: 60_000 }, async () => {
     const fn = await start()
-    // The CDN: the build's static files, then the function.
     const cdn = serveStatic(join(output(), 'static'), fn.url)
     await new Promise<void>(resolve => cdn.listen(0, '127.0.0.1', resolve))
     const browser = await chromium.launch()
@@ -56,9 +55,8 @@ describe('a hub of sources that each follow a branch', async () => {
       const page = await browser.newPage()
       await page.goto(`${origin}/?idle`)
       await page.locator('#titles').waitFor()
-      type Worker = { get: (path: string) => Promise<{ meta: { title: string } } | null> }
       const titles = await page.evaluate(async () => {
-        const worker = (window as unknown as { __worker: Worker }).__worker
+        const worker = (window as unknown as { __worker: NuxtContentWorker }).__worker
         return [(await worker.get('/docs'))?.meta.title, (await worker.get('/blog'))?.meta.title]
       })
       await page.close()

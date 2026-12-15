@@ -109,10 +109,8 @@ export default defineNuxtModule<ModuleOptions>({
     if (followingInstances.length && v3) {
       throw new Error(`\`${followingInstances[0]}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
     }
-    // A build reads every document once, shared by the types and components templates.
+    // A build reads every document once, shared by snapshots, types and components.
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
-
-    // The commit each following instance is built at, read with the sources the types and components use.
     const buildCommits: Record<string, string> = readContent
       ? Object.fromEntries(await Promise.all(followingInstances.map(async name => [name, (await (await readContent()).get(name)!).manifest.ref!])))
       : {}

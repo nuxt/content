@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
+import { repoSlug, type RepoRef } from 'forges'
 import { fake } from 'forges/fake'
 
-/** Files of each commit, by repository. */
 const commits: Record<string, Record<string, Record<string, string>>> = {
   'acme/docs': {
     d1: { 'docs/index.md': '# Docs at d1', 'docs/old.md': '# Old' },
@@ -9,7 +9,6 @@ const commits: Record<string, Record<string, Record<string, string>>> = {
   },
   'acme/blog': {
     b1: { 'blog/index.md': '# Blog at b1' },
-    b2: { 'blog/index.md': '# Blog at b2' },
   },
 }
 
@@ -24,7 +23,6 @@ const fakeForge = fake({
 })
 
 const gitBlobId = (content: string) => createHash('sha1').update(`blob ${Buffer.byteLength(content)}\0${content}`).digest('hex')
-const slug = (repo: { owner: string, name: string }) => `${repo.owner}/${repo.name}`
 
 /** Fake forge that answers as GitHub where `forges/fake` differs: blob IDs in trees, and `commits.list()` returning the head. */
 export const provider = new Proxy(fakeForge, {
@@ -32,13 +30,13 @@ export const provider = new Proxy(fakeForge, {
     if (key === 'contents') {
       return {
         ...target.contents,
-        tree: (repo: { owner: string, name: string }, options: { ref: string }) => Object.assign((async function* () {
-          yield* Object.entries(commits[slug(repo)]![options.ref]!).map(([path, content]) => ({ path, type: 'file', sha: gitBlobId(content) }))
+        tree: (repo: RepoRef, options: { ref: string }) => Object.assign((async function* () {
+          yield* Object.entries(commits[repoSlug(repo)]![options.ref]!).map(([path, content]) => ({ path, type: 'file', sha: gitBlobId(content) }))
         })(), { warnings: [] }),
       }
     }
     if (key === 'commits') {
-      return { list: (repo: { owner: string, name: string }) => ({ page: async () => ({ items: [{ sha: heads[slug(repo)] }] }) }) }
+      return { list: (repo: RepoRef) => ({ page: async () => ({ items: [{ sha: heads[repoSlug(repo)] }] }) }) }
     }
     return Reflect.get(target, key)
   },
