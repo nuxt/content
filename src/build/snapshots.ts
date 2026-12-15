@@ -25,13 +25,12 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic:
     const basePath = (name: string) => isRedirected(name) ? `${CONTENT_BASE_PATH}/at/${encodeURIComponent(options.buildCommits[name]!)}` : CONTENT_BASE_PATH
 
     if (names.some(isRedirected)) {
-      // A site's catch-all ISR would cache the `no-store` redirects to the live commit.
-      const contentRoutes = `${CONTENT_BASE_PATH}/**`
-      // Vercel's CDN ignores the handler's immutable `Cache-Control` and only caches an ISR route.
-      const commitRoutes = `${CONTENT_BASE_PATH}/at/**`
       // Mutated in place: the runtime config holds the same object. The site's own rules win.
-      nitro.options.routeRules[contentRoutes] = defu(nitro.options.routeRules[contentRoutes], { isr: false })
-      nitro.options.routeRules[commitRoutes] = defu(nitro.options.routeRules[commitRoutes], { isr: true })
+      const setISR = (route: string, isr: boolean) => nitro.options.routeRules[`${CONTENT_BASE_PATH}/${route}`] = defu(nitro.options.routeRules[`${CONTENT_BASE_PATH}/${route}`], { isr })
+      // A site's catch-all ISR would cache the `no-store` head and redirects to the live commit.
+      for (const route of ['head/**', 'manifest.json', 'manifest/**', 'snapshot/**']) setISR(route, false)
+      // Vercel's CDN ignores the handler's immutable `Cache-Control` and only caches an ISR route.
+      setISR('at/**', true)
     }
 
     nitro.hooks.hook('prerender:routes', (routes) => {

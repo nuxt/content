@@ -32,11 +32,20 @@ describe('a hub of sources that each follow a branch', async () => {
     expect(files.filter(file => existsSync(join(dir, file)))).toEqual(['at/d1/manifest/docs.json', 'at/d1/snapshot/docs.json', 'at/b1/manifest/blog.json', 'at/b1/snapshot/blog.json'])
   })
 
-  it('routes the content to the function, and `at/<sha>/…` to an ISR function, despite the site\'s catch-all ISR', () => {
+  it('routes the head and redirects to the function, `at/<sha>/…` to an ISR function, and leaves the other routes to the site\'s catch-all ISR', () => {
     const { routes } = JSON.parse(readFileSync(join(output(), 'config.json'), 'utf8')) as { routes: { src?: string, dest?: string, handle?: string }[] }
     // The first route after the static files that matches, as Vercel resolves it.
     const destination = (path: string) => routes.slice(routes.findIndex(route => route.handle === 'filesystem')).find(route => route.dest && new RegExp(route.src!).test(path))!.dest!.split('?')[0]
-    expect(['/__nuxt_content/snapshot/docs.json', '/__nuxt_content/at/d1/snapshot/docs.json'].map(destination)).toEqual(['/__fallback', '/__nuxt_content/at/[...]-isr'])
+    const paths = ['head/docs.json', 'manifest.json', 'manifest/docs.json', 'snapshot/docs.json', 'at/d1/snapshot/docs.json', 'get/docs', 'navigation']
+    expect(Object.fromEntries(paths.map(path => [path, destination(`/__nuxt_content/${path}`)]))).toEqual({
+      'head/docs.json': '/__fallback',
+      'manifest.json': '/__fallback',
+      'manifest/docs.json': '/__fallback',
+      'snapshot/docs.json': '/__fallback',
+      'at/d1/snapshot/docs.json': '/__nuxt_content/at/[...]-isr',
+      'get/docs': '/[...]-isr',
+      'navigation': '/[...]-isr',
+    })
     expect(JSON.parse(readFileSync(join(output(), 'functions/__nuxt_content/at/[...]-isr.prerender-config.json'), 'utf8'))).toEqual({ expiration: false })
   })
 
