@@ -1,6 +1,6 @@
 import { comarkContent, contentHub, type AnyComarkContent, type CacheArtifact, type ContentHub, type ContentOptions, type ContentSource } from 'comark-content'
 import { withSnapshot } from 'comark-content/sources/snapshot'
-import { autoCloseMarkdown, type AutoCloseFunction, type ComarkPlugin, type ParserOptions } from 'comark'
+import type { ComarkPlugin, ParserOptions } from 'comark'
 import toc from 'comark/plugins/toc'
 import titleDescription from 'comark/plugins/title-description'
 import headingLinks from 'comark/plugins/heading-links'
@@ -23,9 +23,9 @@ export type { ContentSurface }
 
 /**
  * comark-content's `markdown` options, plus the Comark `ParserOptions` it accepted before 0.8:
- * a boolean `autoClose`, `registerDefaultPlugins` and `linkify`.
+ * `registerDefaultPlugins` and `linkify`.
  */
-type MarkdownOptions = Omit<NonNullable<ContentOptions['markdown']>, 'autoClose'> & Pick<ParserOptions, 'autoClose' | 'registerDefaultPlugins' | 'linkify'>
+type MarkdownOptions = NonNullable<ContentOptions['markdown']> & Pick<ParserOptions, 'registerDefaultPlugins' | 'linkify'>
 
 interface NuxtContentOptions extends Omit<ContentOptions, 'source' | 'plugins' | 'markdown'> {
   /**
@@ -108,7 +108,7 @@ function createInstance(name: string, source: ContentSource, options: NuxtConten
  * the user already registered under the same name is kept instead.
  */
 function withDefaultPlugins(markdown: MarkdownOptions = {}): ContentOptions['markdown'] {
-  const { autoClose, registerDefaultPlugins, linkify: linkifyOption, ...rest } = markdown
+  const { registerDefaultPlugins, linkify: linkifyOption, ...rest } = markdown
   // The first plugin of each name wins, as Comark's parser deduplicated them before 0.8.
   const userPlugins = (rest.plugins ?? []).filter((plugin, index, all) => all.findIndex(({ name }) => name === plugin.name) === index)
   // `headings` is the deprecated name of `title-description`.
@@ -133,23 +133,7 @@ function withDefaultPlugins(markdown: MarkdownOptions = {}): ContentOptions['mar
   ].filter(keep)
   // comark-content runs `security` last, wherever it is listed.
   const sanitize = registerDefaults ? [security({ blockedTags: UNSAFE_TAGS })].filter(keep) : []
-  const plugins = [...syntax, ...userPlugins, ...defaults, ...sanitize]
-  return { ...rest, plugins, autoClose: autoClose === true ? autoCloser(plugins) : autoClose || undefined }
-}
-
-/** The auto-closer Comark's parser builds for `autoClose: true`, which comark-content's core parser no longer builds. */
-function autoCloser(plugins: ComarkPlugin<any, any>[]): AutoCloseFunction {
-  const has = (name: string) => plugins.some(plugin => plugin.name === name)
-  const pluginOptions = Object.assign({}, ...plugins.map(plugin => plugin.autoClose))
-  return (markdown, streaming) => autoCloseMarkdown(markdown, {
-    ...pluginOptions,
-    // comark-content always installs `frontmatter`.
-    frontmatter: streaming === true,
-    syntax: has('components'),
-    attributes: has('components') || has('attributes'),
-    math: has('math'),
-    dropTrailingOpeners: streaming === true,
-  })
+  return { ...rest, plugins: [...syntax, ...userPlugins, ...defaults, ...sanitize] }
 }
 
 /**
