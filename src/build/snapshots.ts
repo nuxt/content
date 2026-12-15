@@ -3,6 +3,9 @@ import { join } from 'node:path'
 import type { Nuxt } from 'nuxt/schema'
 import { CONTENT_BASE_PATH } from '../runtime/shared/constants'
 
+/** A content route without its `at/<sha>` segment, such as `/__nuxt_content/snapshot/docs.json`. */
+export const unversionedRoute = (route: string) => route.replace(new RegExp(`^${CONTENT_BASE_PATH}/at/[^/]+`), CONTENT_BASE_PATH)
+
 /**
  * Prerender the manifest and snapshot of every instance into the server assets, which production cold starts hydrate from.
  * `isPublic` also publishes them, for the instances the browser hydrates.
@@ -39,7 +42,7 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic:
       if (!route.route.startsWith(`${CONTENT_BASE_PATH}/`)) return
       const isVersioned = route.route.startsWith(`${CONTENT_BASE_PATH}/at/`)
       // The route without its base path and `at/<sha>`, such as `/snapshot/docs.json`.
-      const path = route.route.slice(CONTENT_BASE_PATH.length).replace(/^\/at\/[^/]+/, '')
+      const path = unversionedRoute(route.route).slice(CONTENT_BASE_PATH.length)
       // The prerender stores a redirect's empty body: `at/<build sha>/…` redirects once a push moves the branch.
       if (isVersioned && !route.contents) {
         const message = `\`${route.route}\` redirected to a newer commit: the branch moved during the build. Build again.`

@@ -105,9 +105,9 @@ export default defineNuxtModule<ModuleOptions>({
       plugins: v3?.modulePlugins(imported) ?? [],
     })
     const names = instancesOf(content).map(instance => instance.name)
-    const following = instancesOf(content).filter(instance => instance.getSource()?.followRef).map(instance => instance.name)
-    if (following.length && v3) {
-      throw new Error(`\`${following[0]}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
+    const followingInstances = instancesOf(content).filter(instance => instance.getSource()?.followRef).map(instance => instance.name)
+    if (followingInstances.length && v3) {
+      throw new Error(`\`${followingInstances[0]}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
     }
     // A build reads every document once, shared by the types and components templates.
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
@@ -115,7 +115,7 @@ export default defineNuxtModule<ModuleOptions>({
     // Published only when the browser hydrates instances from them.
     setupSnapshots(nuxt, names, {
       isPublic: !!(projectAppEntry || workerEntry || v3),
-      isFollowing: name => following.includes(name),
+      isFollowing: name => followingInstances.includes(name),
       buildCommit: async name => (await (await readContent!()).get(name)!).manifest.ref!,
     })
     addServerImports({ name: 'content', from: serverEntry })
