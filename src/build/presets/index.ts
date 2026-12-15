@@ -10,7 +10,8 @@ export interface Preset {
 
 export function resolvePreset(nuxt: Nuxt, name?: Preset['name']): Preset {
   if (name) return name === 'vercel' ? vercel : node
-  const nitroPreset = process.env.NITRO_PRESET || nuxt.options.nitro.preset
+  // Nitro's order: Nuxt passes `nitro.preset` as an override, which beats the environment.
+  const nitroPreset = nuxt.options.nitro.preset || process.env.NITRO_PRESET || process.env.SERVER_PRESET
   if (nitroPreset) return nitroPreset.includes('vercel') ? vercel : node
   return process.env.VERCEL ? vercel : node
 }

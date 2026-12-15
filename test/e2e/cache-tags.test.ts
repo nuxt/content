@@ -54,6 +54,8 @@ describe('cache tags', async () => {
   })
 
   it('purges every response that read the navigation, and the cached 404, when a page is added', { timeout: 30_000 }, async () => {
+    // From `c2`, also when this test runs alone.
+    await push('c2')
     const before = await responses()
     const purged = await push('c3')
     expect(purged).toContain('content:path:/missing')

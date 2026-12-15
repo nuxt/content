@@ -30,6 +30,13 @@ describe('resolvePreset', () => {
     expect(resolvePreset(nuxt('node-server')).name).toBe('node')
   })
 
+  it('prefers `nitro.preset` to `NITRO_PRESET`, as Nitro does', () => {
+    vi.stubEnv('NITRO_PRESET', 'node-server')
+    expect(resolvePreset(nuxt('vercel')).name).toBe('vercel')
+    vi.stubEnv('NITRO_PRESET', 'vercel')
+    expect(resolvePreset(nuxt('node-server')).name).toBe('node')
+  })
+
   it('prefers `content.preset` to detection', () => {
     expect(resolvePreset(nuxt('vercel'), 'node').name).toBe('node')
     expect(resolvePreset(nuxt(), 'vercel').name).toBe('vercel')

@@ -12,13 +12,15 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
   // NUXT_B9001: the module sets a `nitro` option Nitro v3 ignores.
   // NUXT_B9002: the module registers a handler without the `route` Nitro v3 requires.
   // NUXT_B9003: the module's server code imports Nitro v2 (`nitropack`, `#imports`), so Nuxt runs it through its compatibility layer.
+  const run = (command: string) => promisify(execFile)(process.execPath, [nuxtBin, command], { cwd: rootDir }).then(({ stdout, stderr }) => stdout + stderr)
+  // Shared, so a test selected alone still builds before it starts the server.
+  let build: Promise<string> | undefined
   it.skipIf(!existsSync(nuxtBin) && !process.env.CI).each(['prepare', 'build'])('%s runs without the Nitro v2 compatibility layer', async (command) => {
-    const { stdout, stderr } = await promisify(execFile)(process.execPath, [nuxtBin, command], { cwd: rootDir })
-    expect(stdout + stderr).not.toMatch(/NUXT_B900[123]/)
+    expect(await (command === 'build' ? build ??= run('build') : run(command))).not.toMatch(/NUXT_B900[123]/)
   }, 120_000)
 
-  // Reuses `.output` from `build` above.
   it.skipIf(!existsSync(nuxtBin) && !process.env.CI)('tags a response with the content it read', async () => {
+    await (build ??= run('build'))
     const preload = fileURLToPath(new URL('../fixtures/cache-tags/vercel-request-context.mjs', import.meta.url))
     // Under `TEST` or `VITEST`, the server starts without printing its URL.
     const server = spawn(process.execPath, [`${rootDir}/.output/server/index.mjs`], { env: { ...process.env, PORT: '0', TEST: '', VITEST: '', NODE_OPTIONS: `--import ${preload}` } })
@@ -40,5 +42,5 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
     finally {
       server.kill()
     }
-  }, 30_000)
+  }, 150_000)
 })
