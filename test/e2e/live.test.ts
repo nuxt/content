@@ -68,9 +68,15 @@ describe('a source following a branch, with a shared cache driver', async () => 
 
   // The unversioned routes redirect to the live commit, which a file of the build would shadow on the CDN.
   it('publishes the build commit\'s manifest and snapshot under `at/<sha>/` only', () => {
-    const dir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'static/__nuxt_content')
+    const dir = join(output(), 'static/__nuxt_content')
     const files = ['manifest.json', 'manifest/default.json', 'snapshot/default.json', 'at/d1/manifest.json', 'at/d1/manifest/default.json', 'at/d1/snapshot/default.json']
     expect(files.filter(file => existsSync(join(dir, file)))).toEqual(['at/d1/manifest.json', 'at/d1/manifest/default.json', 'at/d1/snapshot/default.json'])
+  })
+
+  // Vercel's CDN ignores the handler's `Cache-Control` and only caches an ISR route.
+  it('caches `at/<sha>/…` on the CDN without any route rule in the site', () => {
+    const functions = join(output(), 'functions')
+    expect(JSON.parse(readFileSync(join(functions, '__nuxt_content/at/[...]-isr.prerender-config.json'), 'utf8'))).toEqual({ expiration: false })
   })
 
   it('stores the build commit\'s manifest and snapshot in the server assets, for cold starts', () => {

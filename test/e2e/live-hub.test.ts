@@ -32,7 +32,14 @@ describe('a hub of sources that each follow a branch', async () => {
     expect(files.filter(file => existsSync(join(dir, file)))).toEqual(['at/d1/manifest/docs.json', 'at/d1/snapshot/docs.json', 'at/b1/manifest/blog.json', 'at/b1/snapshot/blog.json'])
   })
 
-  // The merged manifest lists every instance at its build commit, so a file of the build would shadow the live one.
+  it('routes the content to the function, and `at/<sha>/…` to an ISR function, despite the site\'s catch-all ISR', () => {
+    const { routes } = JSON.parse(readFileSync(join(output(), 'config.json'), 'utf8')) as { routes: { src?: string, dest?: string, handle?: string }[] }
+    // The first route after the static files that matches, as Vercel resolves it.
+    const destination = (path: string) => routes.slice(routes.findIndex(route => route.handle === 'filesystem')).find(route => route.dest && new RegExp(route.src!).test(path))!.dest!.split('?')[0]
+    expect(['/__nuxt_content/snapshot/docs.json', '/__nuxt_content/at/d1/snapshot/docs.json'].map(destination)).toEqual(['/__fallback', '/__nuxt_content/at/[...]-isr'])
+    expect(JSON.parse(readFileSync(join(output(), 'functions/__nuxt_content/at/[...]-isr.prerender-config.json'), 'utf8'))).toEqual({ expiration: false })
+  })
+
   it('keeps the merged manifest in the server assets only, as a push makes it stale', { timeout: 20_000 }, async () => {
     const fn = await start()
     const build = await paths(JSON.parse(readFileSync(join(useTestContext().nuxt!.options.buildDir, 'content/prerender/manifest.json'), 'utf8')))

@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import defu from 'defu'
 import type { Nuxt } from 'nuxt/schema'
 import { CONTENT_BASE_PATH } from '../runtime/shared/constants'
 
@@ -22,6 +23,16 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic:
     const isRedirected = (name: string) => !nitro.options.static && name in options.buildCommits
     // `at/<sha>/…` holds one commit forever, so the build commit's files stay valid on the CDN after a push.
     const basePath = (name: string) => isRedirected(name) ? `${CONTENT_BASE_PATH}/at/${encodeURIComponent(options.buildCommits[name]!)}` : CONTENT_BASE_PATH
+
+    if (names.some(isRedirected)) {
+      // A site's catch-all ISR would cache the `no-store` redirects to the live commit.
+      const contentRoutes = `${CONTENT_BASE_PATH}/**`
+      // Vercel's CDN ignores the handler's immutable `Cache-Control` and only caches an ISR route.
+      const commitRoutes = `${CONTENT_BASE_PATH}/at/**`
+      // Mutated in place: the runtime config holds the same object. The site's own rules win.
+      nitro.options.routeRules[contentRoutes] = defu(nitro.options.routeRules[contentRoutes], { isr: false })
+      nitro.options.routeRules[commitRoutes] = defu(nitro.options.routeRules[commitRoutes], { isr: true })
+    }
 
     nitro.hooks.hook('prerender:routes', (routes) => {
       for (const name of names) {
