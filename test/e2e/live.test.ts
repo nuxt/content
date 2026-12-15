@@ -1,9 +1,10 @@
-import { mkdtempSync, readdirSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, it, expect } from 'vitest'
 import { setup, useTestContext } from '@nuxt/test-utils/e2e'
+import { readArtifact } from 'comark-content'
 import { startVercelFunction } from '../fixtures/vercel-function'
 
 // The fixture's cache driver throws at build, where a shared cache such as Vercel's Runtime Cache can't be reached.
@@ -21,6 +22,11 @@ describe('a source following a branch, with a shared cache driver', async () => 
     return server
   }
   const push = (url: string, head: string) => fetch(`${url}/api/push`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ head }) }).then(response => response.json())
+
+  it('prerenders the commit the build read, despite a push during the build', async () => {
+    const artifact = JSON.parse(readFileSync(join(useTestContext().nuxt!.options.buildDir, 'content/prerender/default/snapshot.json'), 'utf8'))
+    expect(await readArtifact(artifact)).toMatchObject({ ref: 'd1' })
+  })
 
   it('moves to the pushed commit on `refresh()`, and reports what changed', { timeout: 20_000 }, async () => {
     const { url } = await start()

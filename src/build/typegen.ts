@@ -106,6 +106,8 @@ readonly highlight: false | { themes: { light?: string, dark?: string }, langs: 
 readonly toc: { depth: number, searchDepth: number }
 /** Heading tags that link to themselves, resolved from \`content.renderer.anchorLinks\`. */
 readonly anchorLinks: string[]
+/** In the server build, the commit the build read each instance at, keyed by instance name. */
+readonly refs: Record<string, string>
 }
 }
 }

@@ -87,7 +87,7 @@ const UNSAFE_TAGS = ['script', 'style', 'iframe', 'frame', 'frameset', 'object',
 function createInstance(name: string, source: ContentSource, options: NuxtContentOptions) {
   const { sources: _sources, source: _source, name: _name, ...rest } = options
 
-  return comarkContent(name, {
+  const instance = comarkContent(name, {
     ...rest,
     // The build reads its sources fresh into memory, without touching cached data.
     cache: import.meta.prerender ? undefined : rest.cache,
@@ -95,6 +95,9 @@ function createInstance(name: string, source: ContentSource, options: NuxtConten
     basePath: CONTENT_BASE_PATH,
     source: wrapSource(source, name),
   })
+  // A source following a branch is prerendered at the commit the module read, not at the branch's current head.
+  // `hasOwn`: instance names such as `toString` would match inherited keys, and `__proto__` stays unpinned.
+  return import.meta.prerender && Object.hasOwn(import.meta.content.refs, name) ? instance.withRef(import.meta.content.refs[name]!) : instance
 }
 
 /**
