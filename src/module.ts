@@ -112,14 +112,12 @@ export default defineNuxtModule<ModuleOptions>({
     }
 
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
-    const preset = resolvePreset(nuxt, options.preset)
-    const buildCommits: Record<string, string> = readContent && preset.followRef
+    const buildCommits: Record<string, string> = readContent
       ? Object.fromEntries(await Promise.all(followingInstances.map(async name => [name, (await (await readContent()).get(name)!).manifest.ref!])))
       : {}
 
-    const isPublic = !!(appContentEntry || workerEntry || v3)
-    setupSnapshots(nuxt, names, { isPublic, buildCommits })
-    preset.setup(nuxt, { resolve, following: followingInstances, isPublic })
+    setupSnapshots(nuxt, names, { isPublic: !!(appContentEntry || workerEntry || v3), buildCommits })
+    resolvePreset(nuxt, options.preset).setup?.(nuxt, { resolve, following: followingInstances })
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 

@@ -15,8 +15,8 @@ export interface ModuleOptions {
   compatibilityVersion?: 3 | 4
   /**
    * Platform integration, detected from the Nitro preset or `VERCEL` environment variable.
-   * - `node`: no platform integration; the browser keeps the snapshot written at build.
-   * - `vercel`: caches versioned snapshots with ISR so the browser follows the server's commit, and tags responses via `addCacheTag()`.
+   * - `node`: no CDN integration; content from a source following a branch shows up once cached responses expire.
+   * - `vercel`: caches versioned snapshots with ISR, and tags responses via `addCacheTag()` so purging the tags of `content.refresh()` updates them.
    * @default 'node'
    */
   preset?: 'node' | 'vercel'

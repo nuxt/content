@@ -5,9 +5,7 @@ import vercel from './vercel'
 
 export interface Preset {
   name: 'node' | 'vercel'
-  /** The browser follows the commit a source following a branch serves, through versioned snapshot routes. */
-  followRef: boolean
-  setup: (nuxt: Nuxt, options: { resolve: Resolver['resolve'], following: string[], isPublic: boolean }) => void
+  setup?: (nuxt: Nuxt, options: { resolve: Resolver['resolve'], following: string[] }) => void
 }
 
 export function resolvePreset(nuxt: Nuxt, name?: Preset['name']): Preset {

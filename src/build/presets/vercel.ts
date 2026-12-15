@@ -5,7 +5,6 @@ import type { Preset } from '.'
 
 export default {
   name: 'vercel',
-  followRef: true,
   setup(nuxt, { resolve, following }) {
     // In dev, `/__nuxt_content` reads in the module process, which Nitro can't see.
     if (nuxt.options.dev) return
