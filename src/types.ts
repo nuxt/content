@@ -14,6 +14,13 @@ export interface ModuleOptions {
    */
   compatibilityVersion?: 3 | 4
   /**
+   * Platform integration, detected from the Nitro preset or `VERCEL` environment variable.
+   * - `node`: no platform integration; the browser keeps the snapshot written at build.
+   * - `vercel`: caches versioned snapshots with ISR so the browser follows the server's commit, and tags responses via `addCacheTag()`.
+   * @default 'node'
+   */
+  preset?: 'node' | 'vercel'
+  /**
    * Nuxt Content v3 build options, kept for backward compatibility.
    */
   build?: {

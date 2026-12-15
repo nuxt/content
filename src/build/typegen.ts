@@ -25,6 +25,7 @@ export function setupTypes(nuxt: Nuxt, content: ContentSurface, options: Typegen
     addTypeTemplate({ filename: 'content/import-meta.d.ts', getContents: () => importMetaTypesTemplate(options.contentMeta) }).dst,
     addTypeTemplate({ filename: 'content/highlight.d.ts', getContents: highlightTypesTemplate }).dst,
     addTypeTemplate({ filename: 'content/aliases.d.ts', getContents: aliasTypesTemplate }).dst,
+    addTypeTemplate({ filename: 'content/server-hooks.d.ts', getContents: serverHooksTypesTemplate }).dst,
   ]
 
   nuxt.options.typescript = defu(nuxt.options.typescript, { tsConfig: { include } })
@@ -87,6 +88,21 @@ function aliasTypesTemplate() {
 declare module '#content/storage' {
   export function useStorage(base: string): { getItem: (key: string) => Promise<unknown> }
 }
+`
+}
+
+function serverHooksTypesTemplate() {
+  return `import type { NuxtRequestEvent } from 'nuxt/schema'
+import type { ServerHookResult } from 'nuxt/server'
+
+declare module 'nuxt/schema' {
+  interface NuxtServerHooks {
+    /** Called before the \`vercel\` preset attaches a response's cache tags. Edit \`tags\` in place. */
+    'content:cache-tags': (tags: string[], extra: { event: NuxtRequestEvent }) => ServerHookResult
+  }
+}
+
+export {}
 `
 }
 
