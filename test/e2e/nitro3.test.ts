@@ -18,9 +18,11 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
   }, 120_000)
 
   // Reuses `.output` from `build` above.
-  it.skipIf(!existsSync(nuxtBin) && !process.env.CI)('tags a response with the content it read, in the `cacheTags.header` header', async () => {
+  it.skipIf(!existsSync(nuxtBin) && !process.env.CI)('tags a response with the content it read', async () => {
+    // Echoes each response's `addCacheTag()` calls in `x-cache-tags`.
+    const preload = fileURLToPath(new URL('../fixtures/cache-tags/vercel-request-context.mjs', import.meta.url))
     // Under `TEST` or `VITEST`, the server starts without printing its URL.
-    const server = spawn(process.execPath, [`${rootDir}/.output/server/index.mjs`], { env: { ...process.env, PORT: '0', TEST: '', VITEST: '' } })
+    const server = spawn(process.execPath, [`${rootDir}/.output/server/index.mjs`], { env: { ...process.env, PORT: '0', TEST: '', VITEST: '', NODE_OPTIONS: `--import ${preload}` } })
     try {
       const url = await new Promise<string>((resolve, reject) => {
         let output = ''
@@ -34,11 +36,7 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
       })
       const response = await fetch(url)
       expect(await response.text()).toContain('Hello')
-      expect(response.headers.get('cache-tag')?.split(',').sort()).toEqual(['content', 'content:path:/', 'content:query', 'content:source:content'])
-      // `server/routes/redirect.ts` returns `Response.redirect()`, whose headers are immutable.
-      const redirect = await fetch(`${url}redirect`, { redirect: 'manual' })
-      expect(redirect.status).toBe(302)
-      expect(redirect.headers.get('cache-tag')).toContain('content:path:/')
+      expect(response.headers.get('x-cache-tags')?.split(',').sort()).toEqual(['content', 'content:path:/', 'content:query', 'content:source:content'])
     }
     finally {
       server.kill()

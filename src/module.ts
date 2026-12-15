@@ -65,7 +65,6 @@ export default defineNuxtModule<ModuleOptions>({
       'import.meta.content.highlight': highlight,
       'import.meta.content.toc': toc,
       'import.meta.content.anchorLinks': anchorLinks,
-      'import.meta.content.cacheTagHeader': (typeof options.cacheTags === 'object' && options.cacheTags.header) || null,
       ...v3?.defines,
     }
     const alias = {

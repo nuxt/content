@@ -17,9 +17,8 @@ const requests = new AsyncLocalStorage<Reads>()
 // Vercel's limits, the strictest across supported CDNs.
 const MAX_TAGS = 128
 const MAX_TAG_BYTES = 256
-// Printable ASCII, as hosts require, without the comma that separates tags in a header.
+// Printable ASCII without space or `,`, which separates tags in cache headers.
 const TAG = /^[\x21-\x2B\x2D-\x7E]+$/
-const header = import.meta.content.cacheTagHeader
 
 export default (nitroApp: NitroApp) => {
   if (import.meta.prerender) return
@@ -35,16 +34,14 @@ export default (nitroApp: NitroApp) => {
 }
 
 async function cacheTags(reads: Reads) {
-  if (!reads.tags.size) return []
+  if (!reads.tags.size) return
   let tags = [...reads.tags]
   await useServerHooks().callHook('content:cache-tags', tags, { event: reads.event! })
-  // Fitted after the hook, which can add tags. `refresh()` returns `content:query` when a document changes and `content` without a baseline.
-  // Path tags can keep a comma, and the hook can add any character.
+  // After the hook, which can add tags. `refresh()` returns `content:query` when a document changes and `content` without a baseline.
   if (tags.length > MAX_TAGS || tags.some(tag => tag.length > MAX_TAG_BYTES || !TAG.test(tag))) tags = ['content', 'content:query']
   // Read Vercel's request context directly to avoid a `@vercel/functions` dependency.
   const vercel = (globalThis as { [key: symbol]: { get?: () => { addCacheTag?: (tags: string[]) => Promise<void> } } | undefined })[Symbol.for('@vercel/request-context')]
   if (tags.length) await vercel?.get?.()?.addCacheTag?.(tags)
-  return tags
 }
 
 function tagNitro2(nitroApp: NitroApp) {
@@ -54,8 +51,7 @@ function tagNitro2(nitroApp: NitroApp) {
     const reads = pending.get(event)
     if (!reads) return
     pending.delete(event)
-    const tags = await cacheTags(reads)
-    if (header && tags.length && !event.node.res.headersSent) event.node.res.setHeader(header, tags.join(','))
+    await cacheTags(reads)
   }
 
   const handler = h3App.handler
@@ -91,13 +87,8 @@ function tagNitro3(nitroApp: Nitro3App) {
     if (requests.getStore()) return fetch(request)
     const reads: Reads = { tags: new Set() }
     return requests.run(reads, async () => {
-      let response = await fetch(request)
-      const tags = await cacheTags(reads)
-      if (header && tags.length) {
-        // `Response.redirect()` and fetched responses have immutable headers.
-        response = new Response(response.body, response)
-        response.headers.set(header, tags.join(','))
-      }
+      const response = await fetch(request)
+      await cacheTags(reads)
       return response
     })
   }
