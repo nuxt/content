@@ -69,6 +69,14 @@ export default defineContentConfig({
         title: z.string(),
       }),
     }),
+    // Exclude with an ancestor wildcard, evaluated against the original path.
+    localized: defineCollection({
+      type: 'page',
+      source: {
+        include: 'i18n/en/**',
+        exclude: ['i18n/*/private/**'],
+      },
+    }),
     // Object source with an explicit (relative) `cwd`.
     custom: defineCollection({
       type: 'page',

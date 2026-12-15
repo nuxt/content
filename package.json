@@ -60,10 +60,11 @@
     "@nuxt/kit": "^4.7.1",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "comark": "^0.10.0",
-    "comark-content": "https://pkg.pr.new/comark-content@83775ab",
+    "comark-content": "^0.8.0",
     "defu": "^6.1.7",
     "forges": "^0.4.1",
-    "jiti": "^2.7.0"
+    "jiti": "^2.7.0",
+    "picomatch": "^4.0.7"
   },
   "devDependencies": {
     "@comark/plugin-shiki": "^0.10.0",
@@ -74,6 +75,7 @@
     "@nuxt/test-utils": "^4.4.0",
     "@nuxt/ui": "^4.13.1",
     "@types/node": "latest",
+    "@types/picomatch": "^4.0.3",
     "changelogen": "^0.6.2",
     "eslint": "^10.16.0",
     "nuxt": "^4.7.1",

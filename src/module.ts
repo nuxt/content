@@ -36,16 +36,16 @@ export default defineNuxtModule<ModuleOptions>({
     /**
      * Entry files
      */
-    const projectServerEntry = resolveServerContentEntry(nuxt)
-    const projectAppEntry = resolveAppContentEntry(nuxt)
-    const projectWorkerEntry = resolveWorkerContentEntry(nuxt)
+    const serverContentEntry = resolveServerContentEntry(nuxt)
+    const appContentEntry = resolveAppContentEntry(nuxt)
+    const workerContentEntry = resolveWorkerContentEntry(nuxt)
     const v3 = options.compatibilityVersion === 3
-      ? setupV3(nuxt, resolve, { serverEntry: projectServerEntry, appEntry: projectAppEntry, workerEntry: projectWorkerEntry })
+      ? setupV3(nuxt, resolve, { serverEntry: serverContentEntry, appEntry: appContentEntry, workerEntry: workerContentEntry })
       : undefined
     if (!v3) warnIgnoredContentConfigs(nuxt)
-    const serverEntry = projectServerEntry ?? v3?.serverEntry ?? resolve('./runtime/server/entries/default')
-    const appEntry = v3?.appEntry ?? projectAppEntry ?? resolve('./runtime/app/entries/default')
-    const workerEntry = v3 ? undefined : projectWorkerEntry
+    const serverEntry = serverContentEntry ?? v3?.serverEntry ?? resolve('./runtime/server/entries/default')
+    const appEntry = v3?.appEntry ?? appContentEntry ?? resolve('./runtime/app/entries/default')
+    const workerEntry = v3 ? undefined : workerContentEntry
 
     /**
      * Build config
@@ -115,7 +115,7 @@ export default defineNuxtModule<ModuleOptions>({
       ? Object.fromEntries(await Promise.all(followingInstances.map(async name => [name, (await (await readContent()).get(name)!).manifest.ref!])))
       : {}
     // Published only when the browser hydrates instances from them.
-    setupSnapshots(nuxt, names, { isPublic: !!(projectAppEntry || workerEntry || v3), buildCommits })
+    setupSnapshots(nuxt, names, { isPublic: !!(appContentEntry || workerEntry || v3), buildCommits })
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
@@ -128,7 +128,7 @@ export default defineNuxtModule<ModuleOptions>({
     nuxt.options.vite.define = defu(nuxt.options.vite.define, {
       'import.meta.content.compatibilityVersion': JSON.stringify(options.compatibilityVersion),
       // The instance names, inlined for `app/content.ts`: it can't `await` the manifest that lists them.
-      ...(!v3 && projectAppEntry && { 'import.meta.content.sources': JSON.stringify(names) }),
+      ...(!v3 && appContentEntry && { 'import.meta.content.sources': JSON.stringify(names) }),
     })
     // Bundled so it shares the app's Vue on the server: left external (pnpm), it loads its own and can't see app components.
     nuxt.options.build.transpile.push('@comark/vue')
