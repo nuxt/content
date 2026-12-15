@@ -25,7 +25,6 @@ export function setupTypes(nuxt: Nuxt, content: ContentSurface, options: Typegen
     addTypeTemplate({ filename: 'content/import-meta.d.ts', getContents: () => importMetaTypesTemplate(options.contentMeta) }).dst,
     addTypeTemplate({ filename: 'content/highlight.d.ts', getContents: highlightTypesTemplate }).dst,
     addTypeTemplate({ filename: 'content/aliases.d.ts', getContents: aliasTypesTemplate }).dst,
-    // Here rather than in the module types, which the server tsconfig doesn't load.
     addTypeTemplate({ filename: 'content/server-hooks.d.ts', getContents: serverHooksTypesTemplate }).dst,
   ]
 
