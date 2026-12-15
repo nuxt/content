@@ -9,9 +9,9 @@ export const unversionedRoute = (route: string) => route.replace(new RegExp(`^${
 /**
  * Prerender the manifest and snapshot of every instance into the server assets, which production cold starts hydrate from.
  * `isPublic` also publishes them, for the instances the browser hydrates.
- * On a host with a server, an instance whose source `isFollowing` a branch is prerendered under `at/<sha>/` of its `buildCommit`.
+ * On a host with a server, an instance following a branch is prerendered under `at/<sha>/` of its commit in `buildCommits`.
  */
-export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic: boolean, isFollowing: (name: string) => boolean, buildCommit: (name: string) => Promise<string> }) {
+export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic: boolean, buildCommits: Record<string, string> }) {
   if (nuxt.options.dev) return
 
   // Snapshots go to server assets too: on serverless platforms public files only live on the CDN.
@@ -19,22 +19,18 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic:
     const dir = join(nuxt.options.buildDir, 'content/prerender')
     nitro.options.serverAssets.push({ baseName: 'content', dir })
     // The handler redirects these instances' unversioned routes to `at/<live sha>/…`; a static host has no handler.
-    const isRedirected = (name: string) => !nitro.options.static && options.isFollowing(name)
+    const isRedirected = (name: string) => !nitro.options.static && name in options.buildCommits
     // `at/<sha>/…` holds one commit forever, so the build commit's files stay valid on the CDN after a push.
-    const basePath = async (name: string) => {
-      if (!isRedirected(name)) return CONTENT_BASE_PATH
-      const sha = encodeURIComponent(await options.buildCommit(name))
-      return `${CONTENT_BASE_PATH}/at/${sha}`
-    }
+    const basePath = (name: string) => isRedirected(name) ? `${CONTENT_BASE_PATH}/at/${encodeURIComponent(options.buildCommits[name]!)}` : CONTENT_BASE_PATH
 
-    nitro.hooks.hook('prerender:routes', async (routes) => {
+    nitro.hooks.hook('prerender:routes', (routes) => {
       for (const name of names) {
-        const instanceBasePath = await basePath(name)
+        const instanceBasePath = basePath(name)
         routes.add(`${instanceBasePath}/manifest/${name}.json`)
         routes.add(`${instanceBasePath}/snapshot/${name}.json`)
       }
       // A single instance's full manifest is its own, so it's versioned too; a hub merges its instances' into one unversioned file.
-      const fullManifest = names.length === 1 ? `${await basePath(names[0]!)}/manifest.json` : `${CONTENT_BASE_PATH}/manifest.json`
+      const fullManifest = names.length === 1 ? `${basePath(names[0]!)}/manifest.json` : `${CONTENT_BASE_PATH}/manifest.json`
       routes.add(fullManifest)
     })
 
