@@ -4,6 +4,7 @@ import type { Nuxt } from 'nuxt/schema'
 import { CONTENT_BASE_PATH } from '../runtime/shared/constants'
 import type { ContentSurface } from '../runtime/shared/instances'
 import { mediaResponse } from '../runtime/shared/media'
+import { unversionedRoute } from './snapshots'
 
 /** Serve the media files of `content` at their public path, and prerender them. */
 export function setupMedia(nuxt: Nuxt, content: ContentSurface, handlerPath: string) {
@@ -26,7 +27,7 @@ export function setupMedia(nuxt: Nuxt, content: ContentSurface, handlerPath: str
   nuxt.hook('nitro:init', async (nitro) => {
     nitro.hooks.hook('prerender:routes', (routes) => {
       nitro.hooks.hook('prerender:generate', async (route) => {
-        if (route.route === `${CONTENT_BASE_PATH}/manifest.json`) {
+        if (unversionedRoute(route.route) === `${CONTENT_BASE_PATH}/manifest.json`) {
           const artifact = JSON.parse(route.contents!) as CacheArtifact
           const manifest = await readArtifact<Manifest>(artifact)
 

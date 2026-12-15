@@ -1,19 +1,23 @@
 import { createHash } from 'node:crypto'
+import { repoSlug, type RepoRef } from 'forges'
 import { fake } from 'forges/fake'
 
-/** Files of each commit of `acme/docs`. */
-const commits: Record<string, Record<string, string>> = {
-  d1: { 'docs/index.md': '# Docs at d1', 'docs/old.md': '# Old' },
-  d3: { 'docs/index.md': '# Docs at d3', 'docs/new.md': '# New' },
+const commits: Record<string, Record<string, Record<string, string>>> = {
+  'acme/docs': {
+    d1: { 'docs/index.md': '# Docs at d1', 'docs/old.md': '# Old' },
+    d3: { 'docs/index.md': '# Docs at d3', 'docs/new.md': '# New' },
+  },
+  'acme/blog': {
+    b1: { 'blog/index.md': '# Blog at b1' },
+  },
 }
 
-/** Head commit of `acme/docs`, moved by `/api/push`. */
-export const head = { sha: 'd1' }
+export const heads: Record<string, string> = { 'acme/docs': 'd1', 'acme/blog': 'b1' }
 
 const fakeForge = fake({
   seed: {
-    repos: [{ repo: 'acme/docs' }],
-    files: Object.entries(commits).flatMap(([ref, files]) => Object.entries(files).map(([path, content]) => ({ repo: 'acme/docs', ref, path, content }))),
+    repos: Object.keys(commits).map(repo => ({ repo })),
+    files: Object.entries(commits).flatMap(([repo, refs]) => Object.entries(refs).flatMap(([ref, files]) => Object.entries(files).map(([path, content]) => ({ repo, ref, path, content })))),
   },
 })
 
@@ -25,13 +29,13 @@ export const provider = new Proxy(fakeForge, {
     if (key === 'contents') {
       return {
         ...target.contents,
-        tree: (_repo: unknown, options: { ref: string }) => Object.assign((async function* () {
-          yield* Object.entries(commits[options.ref]!).map(([path, content]) => ({ path, type: 'file', sha: gitBlobId(content) }))
+        tree: (repo: RepoRef, options: { ref: string }) => Object.assign((async function* () {
+          yield* Object.entries(commits[repoSlug(repo)]![options.ref]!).map(([path, content]) => ({ path, type: 'file', sha: gitBlobId(content) }))
         })(), { warnings: [] }),
       }
     }
     if (key === 'commits') {
-      return { list: () => ({ page: async () => ({ items: [{ sha: head.sha }] }) }) }
+      return { list: (repo: RepoRef) => ({ page: async () => ({ items: [{ sha: heads[repoSlug(repo)] }] }) }) }
     }
     return Reflect.get(target, key)
   },

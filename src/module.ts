@@ -105,20 +105,17 @@ export default defineNuxtModule<ModuleOptions>({
       plugins: v3?.modulePlugins(imported) ?? [],
     })
     const names = instancesOf(content).map(instance => instance.name)
-    // A source following a branch, such as `forge({ ref: lastCommit('main') })`, serves newer commits than the build snapshot a browser instance reads.
-    // TODO: lift these errors once browser instances can load the server's current commit (https://github.com/comarkdown/comark-content/pull/200).
-    const following = instancesOf(content).find(instance => instance.getSource()?.followRef)?.name
-    if (following && v3) {
-      throw new Error(`\`${following}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
+    const followingInstances = instancesOf(content).filter(instance => instance.getSource()?.followRef).map(instance => instance.name)
+    if (followingInstances.length && v3) {
+      throw new Error(`\`${followingInstances[0]}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
     }
-    if (following && appContentEntry) {
-      throw new Error(`\`${following}\` follows a branch, which a browser instance from \`app/content.ts\` can't do: it reads the snapshot written at build and would stay on that commit.`)
-    }
-    // A build reads every document once, shared by the types and components templates.
-    const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
-    // Published only when the browser hydrates instances from them.
-    setupSnapshots(nuxt, names, !!(appContentEntry || workerEntry || v3))
+    const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
+    const buildCommits: Record<string, string> = readContent
+      ? Object.fromEntries(await Promise.all(followingInstances.map(async name => [name, (await (await readContent()).get(name)!).manifest.ref!])))
+      : {}
+
+    setupSnapshots(nuxt, names, { isPublic: !!(appContentEntry || workerEntry || v3), buildCommits })
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 

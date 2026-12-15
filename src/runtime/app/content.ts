@@ -30,13 +30,10 @@ export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentC
  * @internal
  */
 export function createContentFromSnapshot(names: string[], plugins?: ContentPlugin<any>[]): ContentClient {
-  const create = (name: string, manifest?: string) => comarkContent(name, {
-    source: snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`, manifest),
-    plugins,
-  })
+  // A push between separate manifest and snapshot requests could mix commits.
+  const create = (name: string) => comarkContent(name, { source: snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`), plugins })
   if (names.length === 1) {
-    return create(names[0]!, `${CONTENT_BASE_PATH}/manifest.json`) as unknown as ContentClient
+    return create(names[0]!) as unknown as ContentClient
   }
-  // A per-instance manifest isn't always available: the hub merges them on demand.
-  return contentHub(names.map(name => create(name)), { basePath: CONTENT_BASE_PATH }) as unknown as ContentClient
+  return contentHub(names.map(create), { basePath: CONTENT_BASE_PATH }) as unknown as ContentClient
 }

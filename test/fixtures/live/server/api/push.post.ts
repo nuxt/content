@@ -1,9 +1,9 @@
 import { defineEventHandler, readBody } from 'nuxt/server'
-import { content } from '../content'
-import { head } from '../forge'
+import { content } from '#content/server'
+import { heads } from '../forge'
 
-// Move the head and refresh, as a push webhook does.
 export default defineEventHandler(async (event) => {
-  head.sha = (await readBody<{ head: string }>(event)).head
+  const { repo = 'acme/docs', head } = await readBody<{ repo?: string, head: string }>(event)
+  heads[repo] = head
   return content.refresh()
 })
