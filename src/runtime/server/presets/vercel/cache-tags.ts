@@ -3,7 +3,7 @@ import { AsyncLocalStorage } from 'node:async_hooks'
 import type { NitroApp } from 'nitropack/types'
 import { useServerHooks, type NuxtRequestEvent } from 'nuxt/server'
 import { content } from '#content/server'
-import { instancesOf, type ContentSurface } from '../../shared/instances'
+import { instancesOf, type ContentSurface } from '../../../shared/instances'
 
 type H3Event = Parameters<NitroApp['h3App']['handler']>[0]
 

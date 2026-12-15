@@ -8,7 +8,7 @@ export default {
   setup(nuxt, { resolve, following }) {
     // In dev, `/__nuxt_content` reads in the module process, which Nitro can't see.
     if (nuxt.options.dev) return
-    addNitroPlugin(resolve('./runtime/server/plugins/cache-tags'))
+    addNitroPlugin(resolve('./runtime/server/presets/vercel/cache-tags'))
 
     nuxt.hook('nitro:init', (nitro) => {
       if (!following.length || nitro.options.static) return
