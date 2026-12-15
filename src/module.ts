@@ -36,16 +36,16 @@ export default defineNuxtModule<ModuleOptions>({
     /**
      * Entry files
      */
-    const projectServerEntry = resolveServerContentEntry(nuxt)
-    const projectAppEntry = resolveAppContentEntry(nuxt)
-    const projectWorkerEntry = resolveWorkerContentEntry(nuxt)
+    const contentServerEntry = resolveServerContentEntry(nuxt)
+    const contentAppEntry = resolveAppContentEntry(nuxt)
+    const contentWorkerEntry = resolveWorkerContentEntry(nuxt)
     const v3 = options.compatibilityVersion === 3
-      ? setupV3(nuxt, resolve, { serverEntry: projectServerEntry, appEntry: projectAppEntry, workerEntry: projectWorkerEntry })
+      ? setupV3(nuxt, resolve, { serverEntry: contentServerEntry, appEntry: contentAppEntry, workerEntry: contentWorkerEntry })
       : undefined
     if (!v3) warnIgnoredContentConfigs(nuxt)
-    const serverEntry = projectServerEntry ?? v3?.serverEntry ?? resolve('./runtime/server/entries/default')
-    const appEntry = v3?.appEntry ?? projectAppEntry ?? resolve('./runtime/app/entries/default')
-    const workerEntry = v3 ? undefined : projectWorkerEntry
+    const serverEntry = contentServerEntry ?? v3?.serverEntry ?? resolve('./runtime/server/entries/default')
+    const appEntry = v3?.appEntry ?? contentAppEntry ?? resolve('./runtime/app/entries/default')
+    const workerEntry = v3 ? undefined : contentWorkerEntry
 
     /**
      * Build config
@@ -111,14 +111,14 @@ export default defineNuxtModule<ModuleOptions>({
     if (following && v3) {
       throw new Error(`\`${following}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
     }
-    if (following && projectAppEntry) {
+    if (following && contentAppEntry) {
       throw new Error(`\`${following}\` follows a branch, which a browser instance from \`app/content.ts\` can't do: it reads the snapshot written at build and would stay on that commit.`)
     }
     // A build reads every document once, shared by the types and components templates.
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
     // Published only when the browser hydrates instances from them.
-    setupSnapshots(nuxt, names, !!(projectAppEntry || workerEntry || v3))
+    setupSnapshots(nuxt, names, !!(contentAppEntry || workerEntry || v3))
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
@@ -131,7 +131,7 @@ export default defineNuxtModule<ModuleOptions>({
     nuxt.options.vite.define = defu(nuxt.options.vite.define, {
       'import.meta.content.compatibilityVersion': JSON.stringify(options.compatibilityVersion),
       // The instance names, inlined for `app/content.ts`: it can't `await` the manifest that lists them.
-      ...(!v3 && projectAppEntry && { 'import.meta.content.sources': JSON.stringify(names) }),
+      ...(!v3 && contentAppEntry && { 'import.meta.content.sources': JSON.stringify(names) }),
     })
     // Bundled so it shares the app's Vue on the server: left external (pnpm), it loads its own and can't see app components.
     nuxt.options.build.transpile.push('@comark/vue')
