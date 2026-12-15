@@ -49,12 +49,13 @@ describe('a source following a branch, with a shared cache driver', async () => 
     expect(readdirSync(dir).map(decodeURIComponent)).toContain('default:head-ref')
   })
 
-  it('publishes no manifest or snapshot from the build, which the CDN would serve in front of the live commit', () => {
+  // The unversioned routes redirect to the live commit, which a file of the build would shadow on the CDN.
+  it('publishes the build commit\'s manifest and snapshot under `at/<sha>/` only', () => {
     const dir = join(useTestContext().nuxt!.options.nitro.output!.dir!, 'static/__nuxt_content')
-    expect(['manifest.json', 'manifest/default.json', 'snapshot/default.json', 'at'].filter(file => existsSync(join(dir, file)))).toEqual([])
+    const files = ['manifest.json', 'manifest/default.json', 'snapshot/default.json', 'at/d1/manifest.json', 'at/d1/manifest/default.json', 'at/d1/snapshot/default.json']
+    expect(files.filter(file => existsSync(join(dir, file)))).toEqual(['at/d1/manifest.json', 'at/d1/manifest/default.json', 'at/d1/snapshot/default.json'])
   })
 
-  // The handler redirects them to `at/<ref>/…`, which the prerender doesn't follow.
   it('stores the build commit\'s manifest and snapshot in the server assets, for cold starts', () => {
     const dir = join(useTestContext().nuxt!.options.buildDir, 'content/prerender')
     const read = (file: string) => JSON.parse(readFileSync(join(dir, file), 'utf8'))

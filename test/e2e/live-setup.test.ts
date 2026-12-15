@@ -12,13 +12,13 @@ describe('setup with a source following a branch', () => {
     await expect(loadNuxt({ cwd: rootDir, overrides: { content: { compatibilityVersion: 3 } } })).rejects.toThrow(/`default` follows a branch.*`content\.compatibilityVersion: 4`/)
   })
 
-  it('publishes the build\'s manifest and snapshot on a static host, and never the routes of the live commit', { timeout: 120_000 }, async () => {
+  it('publishes the build\'s manifest and snapshot at their usual routes on a static host', { timeout: 120_000 }, async () => {
     const dir = mkdtempSync(join(tmpdir(), 'nuxt-content-live-static-'))
     const nuxt = await loadNuxt({
       cwd: rootDir,
       overrides: {
         buildDir: join(dir, '.nuxt'),
-        nitro: { preset: 'static', output: { dir: join(dir, '.output') }, prerender: { routes: ['/__nuxt_content/at/d1/snapshot/default.json'] } },
+        nitro: { preset: 'static', output: { dir: join(dir, '.output') } },
       },
     })
     await buildNuxt(nuxt)

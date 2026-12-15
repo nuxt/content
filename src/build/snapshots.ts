@@ -1,50 +1,69 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { addPrerenderRoutes } from '@nuxt/kit'
-import defu from 'defu'
 import type { Nuxt } from 'nuxt/schema'
 import { CONTENT_BASE_PATH } from '../runtime/shared/constants'
 
 /**
  * Prerender the manifest and snapshot of every instance into the server assets, which production cold starts hydrate from.
  * `isPublic` also publishes them, for the instances the browser hydrates.
- * On a host with a server, the instances `following` a branch aren't published: their handler routes redirect to the live commit.
+ * On a host with a server, an instance whose source `isFollowing` a branch is prerendered under `at/<sha>/` of its `buildCommit`.
  */
-export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic: boolean, following: string[] }) {
-  addPrerenderRoutes([
-    `${CONTENT_BASE_PATH}/manifest.json`,
-    ...names.map(name => `${CONTENT_BASE_PATH}/manifest/${name}.json`),
-    ...names.map(name => `${CONTENT_BASE_PATH}/snapshot/${name}.json`),
-  ])
+export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic: boolean, isFollowing: (name: string) => boolean, buildCommit: (name: string) => Promise<string> }) {
   if (nuxt.options.dev) return
 
-  // Only the handler answers `at/<ref>/…`: a file from the build would shadow the commit it serves.
-  nuxt.options.nitro.prerender = defu(nuxt.options.nitro.prerender, { ignore: [`${CONTENT_BASE_PATH}/at/`] })
-
   // Snapshots go to server assets too: on serverless platforms public files only live on the CDN.
-  nuxt.hook('nitro:init', async (nitro) => {
+  nuxt.hook('nitro:init', (nitro) => {
     const dir = join(nuxt.options.buildDir, 'content/prerender')
     nitro.options.serverAssets.push({ baseName: 'content', dir })
-    // A static host only has the build's commit.
-    const follow = nitro.options.static ? [] : options.following
+    // The handler redirects these instances' unversioned routes to `at/<live sha>/…`; a static host has no handler.
+    const isRedirected = (name: string) => !nitro.options.static && options.isFollowing(name)
+    // `at/<sha>/…` holds one commit forever, so the build commit's files stay valid on the CDN after a push.
+    const basePath = async (name: string) => {
+      if (!isRedirected(name)) return CONTENT_BASE_PATH
+      const sha = encodeURIComponent(await options.buildCommit(name))
+      return `${CONTENT_BASE_PATH}/at/${sha}`
+    }
+
+    nitro.hooks.hook('prerender:routes', async (routes) => {
+      for (const name of names) {
+        const instanceBasePath = await basePath(name)
+        routes.add(`${instanceBasePath}/manifest/${name}.json`)
+        routes.add(`${instanceBasePath}/snapshot/${name}.json`)
+      }
+      // A single instance's full manifest is its own, so it's versioned too; a hub merges its instances' into one unversioned file.
+      const fullManifest = names.length === 1 ? `${await basePath(names[0]!)}/manifest.json` : `${CONTENT_BASE_PATH}/manifest.json`
+      routes.add(fullManifest)
+    })
+
     nitro.hooks.hook('prerender:generate', async (route) => {
       if (!route.route.startsWith(`${CONTENT_BASE_PATH}/`)) return
-      const name = route.route.split('/').pop()!.replace(/\.json$/, '')
-      // The merged `manifest.json` lists every instance.
-      if (!options.isPublic || (route.route === `${CONTENT_BASE_PATH}/manifest.json` ? follow.length : follow.includes(name))) {
+      const isVersioned = route.route.startsWith(`${CONTENT_BASE_PATH}/at/`)
+      // The route without its base path and `at/<sha>`, such as `/snapshot/docs.json`.
+      const path = route.route.slice(CONTENT_BASE_PATH.length).replace(/^\/at\/[^/]+/, '')
+      // The prerender stores a redirect's empty body: `at/<build sha>/…` redirects once a push moves the branch.
+      if (isVersioned && !route.contents) {
+        const message = `\`${route.route}\` redirected to a newer commit: the branch moved during the build. Build again.`
+        route.error = Object.assign(new Error(message), { statusCode: 302, statusMessage: 'Found' })
+        return
+      }
+      const name = path.split('/').pop()!.replace(/\.json$/, '')
+      // A hub's `manifest.json` lists a redirected instance at the build commit forever.
+      const isStaleAfterPush = path === '/manifest.json' && !isVersioned && names.some(isRedirected)
+      // A skipped route stays off the CDN, but is still written to the server assets below.
+      if (!options.isPublic || isStaleAfterPush) {
         route.skip = true
       }
 
       await mkdir(dir, { recursive: true })
-      if (route.route === `${CONTENT_BASE_PATH}/manifest.json`) {
+      if (path === '/manifest.json') {
         await writeFile(join(dir, 'manifest.json'), route.contents!)
       }
-      if (route.route.startsWith(`${CONTENT_BASE_PATH}/manifest/`)) {
+      if (path.startsWith('/manifest/')) {
         // Per-instance manifest, stored next to its snapshot for the withSnapshot loaders.
         await mkdir(join(dir, name), { recursive: true })
         await writeFile(join(dir, name, 'manifest.json'), route.contents!)
       }
-      if (route.route.startsWith(`${CONTENT_BASE_PATH}/snapshot/`)) {
+      if (path.startsWith('/snapshot/')) {
         await mkdir(join(dir, name), { recursive: true })
         await writeFile(join(dir, name, 'snapshot.json'), route.contents!)
         await writeFile(join(dir, `${name}.json`), route.contents!)

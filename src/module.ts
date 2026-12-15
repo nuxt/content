@@ -113,7 +113,11 @@ export default defineNuxtModule<ModuleOptions>({
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
 
     // Published only when the browser hydrates instances from them.
-    setupSnapshots(nuxt, names, { isPublic: !!(projectAppEntry || workerEntry || v3), following })
+    setupSnapshots(nuxt, names, {
+      isPublic: !!(projectAppEntry || workerEntry || v3),
+      isFollowing: name => following.includes(name),
+      buildCommit: async name => (await (await readContent!()).get(name)!).manifest.ref!,
+    })
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 
