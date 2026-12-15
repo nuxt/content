@@ -38,7 +38,7 @@ minimumReleaseAgeExclude:
   - "@comark/vue@0.9.1 || 0.10.0"
   - "@comark/plugin-shiki@0.10.0"
   - comark@0.9.1 || 0.10.0
-  - comark-content@0.6.0 || 0.7.0
+  - comark-content@0.6.0 || 0.7.0 || 0.8.0
   - "@nuxt/test-utils@4.4.0"
   - "@nuxt/nitro-v3-server@4.7.0"
   - nitropack@2.14.0
