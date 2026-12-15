@@ -30,7 +30,7 @@ export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentC
  * @internal
  */
 export function createContentFromSnapshot(names: string[], plugins?: ContentPlugin<any>[]): ContentClient {
-  // No manifest: a source following a branch could serve it and the snapshot from two commits around a push.
+  // A push between separate manifest and snapshot requests could mix commits.
   const create = (name: string) => comarkContent(name, { source: snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`), plugins })
   if (names.length === 1) {
     return create(names[0]!) as unknown as ContentClient

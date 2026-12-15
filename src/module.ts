@@ -109,12 +109,12 @@ export default defineNuxtModule<ModuleOptions>({
     if (followingInstances.length && v3) {
       throw new Error(`\`${followingInstances[0]}\` follows a branch, which needs \`content.compatibilityVersion: 4\`: with 3, the browser reads the snapshot written at build.`)
     }
-    // A build reads every document once, shared by snapshots, types and components.
+
     const readContent = !nuxt.options.dev && !nuxt.options._prepare ? createContentReader(content) : undefined
     const buildCommits: Record<string, string> = readContent
       ? Object.fromEntries(await Promise.all(followingInstances.map(async name => [name, (await (await readContent()).get(name)!).manifest.ref!])))
       : {}
-    // Published only when the browser hydrates instances from them.
+
     setupSnapshots(nuxt, names, { isPublic: !!(appContentEntry || workerEntry || v3), buildCommits })
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })

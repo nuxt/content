@@ -11,10 +11,6 @@ const TYPES: Record<string, string> = {
   '.wasm': 'application/wasm',
 }
 
-/**
- * A static host: files from `dir`, `index.html` for directories, 404 for anything else, including paths outside `dir`.
- * With `fallback`, other `GET` requests go to that origin, as a CDN in front of a function.
- */
 export function serveStatic(dir: string, fallback?: string) {
   const root = resolve(dir)
   return createServer(async (req, res) => {

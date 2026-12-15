@@ -34,7 +34,6 @@ describe('a hub of sources that each follow a branch', async () => {
 
   it('routes the head and redirects to the function, `at/<sha>/…` to an ISR function, and leaves the other routes to the site\'s catch-all ISR', () => {
     const { routes } = JSON.parse(readFileSync(join(output(), 'config.json'), 'utf8')) as { routes: { src?: string, dest?: string, handle?: string }[] }
-    // The first route after the static files that matches, as Vercel resolves it.
     const destination = (path: string) => routes.slice(routes.findIndex(route => route.handle === 'filesystem')).find(route => route.dest && new RegExp(route.src!).test(path))!.dest!.split('?')[0]
     const paths = ['head/docs.json', 'manifest.json', 'manifest/docs.json', 'snapshot/docs.json', 'at/d1/snapshot/docs.json', 'get/docs', 'navigation']
     expect(Object.fromEntries(paths.map(path => [path, destination(`/__nuxt_content/${path}`)]))).toEqual({

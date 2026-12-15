@@ -12,7 +12,6 @@ const commits: Record<string, Record<string, Record<string, string>>> = {
   },
 }
 
-/** Head commit of each repository, moved by `/api/push`. */
 export const heads: Record<string, string> = { 'acme/docs': 'd1', 'acme/blog': 'b1' }
 
 const fakeForge = fake({
