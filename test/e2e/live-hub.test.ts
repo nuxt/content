@@ -56,15 +56,15 @@ describe('a hub of sources that each follow a branch', async () => {
     expect({ build, live }).toEqual({ build: ['/blog', '/docs', '/docs/old'], live: ['/blog', '/docs', '/docs/new'] })
   })
 
-  it('reads each instance at its live commit in the worker, after a push to one repository', { timeout: 60_000 }, async () => {
+  it('reads each instance at its live commit in the worker, after a push to one repository', { timeout: 60_000 }, async ({ onTestFinished }) => {
     const fn = await start()
     const cdn = serveStatic(join(output(), 'static'), fn.url)
     await new Promise<void>(resolve => cdn.listen(0, '127.0.0.1', resolve))
-    const browser = await chromium.launch()
-    afterAll(async () => {
-      await browser.close()
+    onTestFinished(() => {
       cdn.close()
     })
+    const browser = await chromium.launch()
+    onTestFinished(() => browser.close())
     const origin = `http://127.0.0.1:${(cdn.address() as { port: number }).port}`
     const read = async () => {
       const page = await browser.newPage()

@@ -14,7 +14,7 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic:
     const dir = join(nuxt.options.buildDir, 'content/prerender')
     nitro.options.serverAssets.push({ baseName: 'content', dir })
 
-    const isRedirected = (name: string) => !nitro.options.static && name in options.buildCommits
+    const isRedirected = (name: string) => !nitro.options.static && Object.hasOwn(options.buildCommits, name)
     const basePath = (name: string) => isRedirected(name) ? `${CONTENT_BASE_PATH}/at/${encodeURIComponent(options.buildCommits[name]!)}` : CONTENT_BASE_PATH
 
     // TODO: handle multi providers
