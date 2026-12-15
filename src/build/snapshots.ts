@@ -17,9 +17,9 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic:
     const isRedirected = (name: string) => !nitro.options.static && name in options.buildCommits
     const basePath = (name: string) => isRedirected(name) ? `${CONTENT_BASE_PATH}/at/${encodeURIComponent(options.buildCommits[name]!)}` : CONTENT_BASE_PATH
 
+    // TODO: handle multi providers
     if (names.some(isRedirected)) {
       const setISR = (route: string, isr: boolean) => nitro.options.routeRules[`${CONTENT_BASE_PATH}/${route}`] = defu(nitro.options.routeRules[`${CONTENT_BASE_PATH}/${route}`], { isr })
-      // A site's catch-all ISR rule would cache redirects to the previous commit.
       for (const route of ['head/**', 'manifest.json', 'manifest/**', 'snapshot/**']) setISR(route, false)
       setISR('at/**', true)
     }
