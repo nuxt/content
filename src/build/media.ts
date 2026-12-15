@@ -27,7 +27,6 @@ export function setupMedia(nuxt: Nuxt, content: ContentSurface, handlerPath: str
   nuxt.hook('nitro:init', async (nitro) => {
     nitro.hooks.hook('prerender:routes', (routes) => {
       nitro.hooks.hook('prerender:generate', async (route) => {
-        // A single instance following a branch prerenders it at `at/<sha>/manifest.json`.
         if (unversionedRoute(route.route) === `${CONTENT_BASE_PATH}/manifest.json`) {
           const artifact = JSON.parse(route.contents!) as CacheArtifact
           const manifest = await readArtifact<Manifest>(artifact)
