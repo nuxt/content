@@ -17,7 +17,8 @@ const requests = new AsyncLocalStorage<Reads>()
 // Vercel's limits, the strictest across supported CDNs.
 const MAX_TAGS = 128
 const MAX_TAG_BYTES = 256
-const encoder = new TextEncoder()
+// Printable ASCII, as hosts require, without the comma that separates tags in a header.
+const TAG = /^[\x21-\x2B\x2D-\x7E]+$/
 const header = import.meta.content.cacheTagHeader
 
 export default (nitroApp: NitroApp) => {
@@ -38,8 +39,8 @@ async function cacheTags(reads: Reads) {
   let tags = [...reads.tags]
   await useServerHooks().callHook('content:cache-tags', tags, { event: reads.event! })
   // Fitted after the hook, which can add tags. `refresh()` returns `content:query` when a document changes and `content` without a baseline.
-  // A comma, which path tags keep, would split the tag in a comma-separated list.
-  if (tags.length > MAX_TAGS || tags.some(tag => tag.includes(',') || encoder.encode(tag).length > MAX_TAG_BYTES)) tags = ['content', 'content:query']
+  // Path tags can keep a comma, and the hook can add any character.
+  if (tags.length > MAX_TAGS || tags.some(tag => tag.length > MAX_TAG_BYTES || !TAG.test(tag))) tags = ['content', 'content:query']
   // Read Vercel's request context directly to avoid a `@vercel/functions` dependency.
   const vercel = (globalThis as { [key: symbol]: { get?: () => { addCacheTag?: (tags: string[]) => Promise<void> } } | undefined })[Symbol.for('@vercel/request-context')]
   if (tags.length) await vercel?.get?.()?.addCacheTag?.(tags)
