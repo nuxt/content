@@ -1,18 +1,13 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 // Only Nitro 2 is installed here; `import type` is erased, and Nitro 3 is typed below.
 import type { NitroApp } from 'nitropack/types'
-import { useServerHooks, type NuxtRequestEvent } from 'nuxt/server'
 import { content } from '#content/server'
 import { instancesOf, type ContentSurface } from '../../../shared/instances'
 
 type H3Event = Parameters<NitroApp['h3App']['handler']>[0]
 
-interface Reads {
-  tags: Set<string>
-  event?: NuxtRequestEvent
-}
-
-const requests = new AsyncLocalStorage<Reads>()
+// The tags each top-level request read, shared by its sub-requests.
+const requests = new AsyncLocalStorage<Set<string>>()
 
 // Vercel's limits.
 const MAX_TAGS = 128
@@ -26,17 +21,16 @@ export default (nitroApp: NitroApp) => {
     // `withRef()` instances, such as previews, don't get this hook.
     instance.hooks.hook('read:after', ({ tags }) => {
       const reads = requests.getStore()
-      for (const tag of tags) reads?.tags.add(tag)
+      for (const tag of tags) reads?.add(tag)
     })
   }
   if ('h3App' in nitroApp) tagNitro2(nitroApp)
   else tagNitro3(nitroApp as unknown as Nitro3App)
 }
 
-async function cacheTags(reads: Reads) {
-  if (!reads.tags.size) return
-  let tags = [...reads.tags]
-  await useServerHooks().callHook('content:cache-tags', tags, { event: reads.event! })
+async function cacheTags(reads: Set<string>) {
+  if (!reads.size) return
+  let tags = [...reads]
   // `refresh()` returns `content:query` when a document changes and `content` without a baseline.
   if (tags.length > MAX_TAGS || tags.some(tag => tag.length > MAX_TAG_BYTES || !TAG.test(tag))) tags = ['content', 'content:query']
   // Read Vercel's request context directly to avoid a `@vercel/functions` dependency.
@@ -46,7 +40,7 @@ async function cacheTags(reads: Reads) {
 
 function tagNitro2(nitroApp: NitroApp) {
   const { h3App } = nitroApp
-  const pending = new WeakMap<H3Event, Reads>()
+  const pending = new WeakMap<H3Event, Set<string>>()
   const send = async (event: H3Event) => {
     const reads = pending.get(event)
     if (!reads) return
@@ -57,7 +51,7 @@ function tagNitro2(nitroApp: NitroApp) {
   const handler = h3App.handler
   h3App.handler = async (event) => {
     if (requests.getStore()) return handler(event)
-    const reads: Reads = { tags: new Set(), event: event as unknown as NuxtRequestEvent }
+    const reads = new Set<string>()
     pending.set(event, reads)
     await requests.run(reads, () => handler(event))
     // A handler that sends its response itself skips `beforeResponse`.
@@ -76,7 +70,6 @@ function tagNitro2(nitroApp: NitroApp) {
 
 interface Nitro3App {
   fetch: (request: Request) => Promise<Response>
-  hooks: { hook: (name: 'request', handler: (event: NuxtRequestEvent) => void) => void }
 }
 
 function tagNitro3(nitroApp: Nitro3App) {
@@ -84,16 +77,11 @@ function tagNitro3(nitroApp: Nitro3App) {
   const fetch = nitroApp.fetch
   nitroApp.fetch = (request) => {
     if (requests.getStore()) return fetch(request)
-    const reads: Reads = { tags: new Set() }
+    const reads = new Set<string>()
     return requests.run(reads, async () => {
       const response = await fetch(request)
       await cacheTags(reads)
       return response
     })
   }
-  // Sub-requests fire `request` in the same store; keep the top-level event.
-  nitroApp.hooks.hook('request', (event) => {
-    const reads = requests.getStore()
-    if (reads) reads.event ??= event
-  })
 }

@@ -1,4 +1,4 @@
-import { matchRouteRules, useRuntimeConfig, useServerHooks } from 'nuxt/server'
+import { matchRouteRules, useRuntimeConfig } from 'nuxt/server'
 import { content } from '#content/server'
 import { instancesOf, isHub, type ContentSurface } from '../../../shared/instances'
 
@@ -17,7 +17,6 @@ export default () => {
       // Every page renders the navigation; a hub merges it across instances.
       const paths = result.navigation ? (await (isHub(surface) ? surface.list() : surface.list())).map(item => item.path) : result.changed
       const routes = [...new Set(paths.filter(isPage))].sort()
-      await useServerHooks().callHook('content:warm-routes', routes, { name: instance.name })
       const base = useRuntimeConfig().app.baseURL.replace(/\/+$/, '')
       // As Nuxt's renderer: a payload is extracted at runtime only for an ISR or cached route.
       const payloads = import.meta.content.payloadExtraction
