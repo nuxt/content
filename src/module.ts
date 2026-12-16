@@ -118,7 +118,7 @@ export default defineNuxtModule<ModuleOptions>({
       : {}
 
     setupSnapshots(nuxt, names, { isPublic: !!(appContentEntry || workerEntry || v3), buildCommits })
-    resolvePreset(nuxt, options.preset).setup?.(nuxt, { resolve, following: followingInstances })
+    resolvePreset(nuxt).setup?.(nuxt, { resolve, following: followingInstances })
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 

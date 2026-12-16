@@ -14,15 +14,6 @@ export interface ModuleOptions {
    */
   compatibilityVersion?: 3 | 4
   /**
-   * Platform integration, detected from the Nitro preset or `VERCEL` environment variable.
-   * - `node`: no CDN integration; content from a source following a branch shows up once cached responses expire.
-   *   Forced on Vercel, it sets no ISR rule for `/__nuxt_content`, so a catch-all `isr` route rule also caches the routes that resolve the served commit.
-   * - `vercel`: caches versioned snapshots with ISR, and tags responses via `addCacheTag()` so purging the tags of `content.refresh()` updates them.
-   *   `content.refresh()` also lists the pages and payloads to fetch again in `urls.warm`.
-   * @default 'node'
-   */
-  preset?: 'node' | 'vercel'
-  /**
    * Nuxt Content v3 build options, kept for backward compatibility.
    */
   build?: {

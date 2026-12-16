@@ -8,8 +8,8 @@ export interface Preset {
   setup?: (nuxt: Nuxt, options: { resolve: Resolver['resolve'], following: string[] }) => void
 }
 
-export function resolvePreset(nuxt: Nuxt, name?: Preset['name']): Preset {
-  if (name) return name === 'vercel' ? vercel : node
+/** `vercel` when Nitro targets Vercel, or the build runs on Vercel without a Nitro preset; `node` otherwise. */
+export function resolvePreset(nuxt: Nuxt): Preset {
   // Nitro's order: Nuxt passes `nitro.preset` as an override, which beats the environment.
   const nitroPreset = nuxt.options.nitro.preset || process.env.NITRO_PRESET || process.env.SERVER_PRESET
   if (nitroPreset) return nitroPreset.includes('vercel') ? vercel : node
