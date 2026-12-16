@@ -332,6 +332,56 @@ describe('searchCollection FTS5', () => {
 
       expect(allCalls[0]!.sql).toContain('bm25(_fts_search, 0, 0, 20, 20, 0, 1, 0)')
     })
+
+    it('should group fields with OR and join terms with AND', async () => {
+      await queryFTS(mockDb, ['docs'], 'vue router', { fields: ['title', 'content'] })
+
+      expect(allCalls[0]!.params![0]).toBe('(title : "vue"* OR content : "vue"*) AND (title : "router"* OR content : "router"*)')
+    })
+
+    it('should keep implicit AND for multiple terms in a single field', async () => {
+      await queryFTS(mockDb, ['docs'], 'vue router', { fields: ['title'] })
+
+      expect(allCalls[0]!.params![0]).toBe('title : "vue"* title : "router"*')
+    })
+
+    it('should only group fields when multiple terms meet minTermLength', async () => {
+      await queryFTS(mockDb, ['docs'], 'a vue b', { minTermLength: 2, fields: ['title', 'content'] })
+      await queryFTS(mockDb, ['docs'], 'a vue b router', { minTermLength: 2, fields: ['title', 'content'] })
+
+      expect(allCalls[0]!.params![0]).toBe('title : "vue"* OR content : "vue"*')
+      expect(allCalls[1]!.params![0]).toBe('(title : "vue"* OR content : "vue"*) AND (title : "router"* OR content : "router"*)')
+    })
+
+    it('should escape double quotes in each field of a grouped term', async () => {
+      await queryFTS(mockDb, ['docs'], 'vue "router"', { fields: ['title', 'content'] })
+
+      expect(allCalls[0]!.params![0]).toBe('(title : "vue"* OR content : "vue"*) AND (title : """router"""* OR content : """router"""*)')
+    })
+
+    it.each([
+      { query: 'Vue & Router' },
+      { query: ' Vue Router ', minTermLength: 0 },
+    ])('should only group searchable terms in "$query"', async ({ query, ...options }) => {
+      await queryFTS(mockDb, ['docs'], query, { fields: ['title', 'content'], ...options })
+
+      expect(allCalls[0]!.params![0]).toBe('(title : "Vue"* OR content : "Vue"*) AND (title : "Router"* OR content : "Router"*)')
+    })
+
+    it('should skip the database when all terms are separators', async () => {
+      const results = await queryFTS(mockDb, ['docs'], '& - ""', { fields: ['title', 'content'] })
+
+      expect(results).toEqual([])
+      expect(mockDb.all).not.toHaveBeenCalled()
+      expect(mockDb.first).not.toHaveBeenCalled()
+      expect(mockDb.exec).not.toHaveBeenCalled()
+    })
+
+    it('should preserve terms containing unicode61 token characters', async () => {
+      await queryFTS(mockDb, ['docs'], 'api_key 한글 é 123 \uE000')
+
+      expect(allCalls[0]!.params![0]).toBe('"api_key"* "한글"* "é"* "123"* "\uE000"*')
+    })
   })
 
   describe('buildFTSIndex title normalization', () => {
@@ -443,6 +493,77 @@ describe('searchCollection FTS5 with SQLite', () => {
     expect(section!.content).toBe('Setting Name Description api_key Your API authentication key timeout_ms Request timeout in milliseconds')
 
     sqlite.close()
+  })
+
+  describe('multiple terms across fields', () => {
+    let db: DatabaseAdapter
+
+    beforeEach(() => {
+      const sqlite = new Database(':memory:')
+      db = {
+        exec: async (sql, params = []) => sqlite.prepare(sql).run(...params),
+        all: async <T>(sql: string, params: unknown[] = []) => sqlite.prepare(sql).all(...params) as T[],
+        first: async <T>(sql: string, params: unknown[] = []) => sqlite.prepare(sql).get(...params) as T,
+      }
+      return () => {
+        sqlite.close()
+      }
+    })
+
+    it('should require every term in the selected fields and highlight matches', async () => {
+      await buildFTSIndex(db, 'docs', createMockQueryBuilder([
+        { path: '/vue-only', title: 'Vue Guide', description: 'Reactive components' },
+        { path: '/router-only', title: 'Setup', description: 'Configure router paths' },
+        { path: '/cross-field', title: 'Vue Setup', description: 'Configure router paths' },
+        { path: '/same-field', title: 'Vue Router', description: 'Intro' },
+      ]))
+
+      const results = await queryFTS(db, ['docs'], 'vue router', {
+        fields: ['title', 'content'],
+        snippet: { columns: ['title', 'content'] },
+      })
+
+      expect(results.map(r => r.id).sort()).toEqual(['/cross-field', '/same-field'])
+      expect(results.find(r => r.id === '/cross-field')!.snippets).toEqual({
+        title: '<mark>Vue</mark> Setup',
+        content: 'Configure <mark>router</mark> paths',
+      })
+      expect(results.find(r => r.id === '/same-field')!.snippets).toEqual({
+        title: '<mark>Vue</mark> <mark>Router</mark>',
+        content: 'Intro',
+      })
+    })
+
+    it('should require all three terms across title and content', async () => {
+      await buildFTSIndex(db, 'docs', createMockQueryBuilder([
+        { path: '/all-terms', title: 'Vue Router', description: 'Getting started guide' },
+        { path: '/missing-vue', title: 'Router', description: 'Getting started guide' },
+        { path: '/missing-router', title: 'Vue', description: 'Getting started guide' },
+        { path: '/missing-guide', title: 'Vue Router', description: 'Intro' },
+      ]))
+
+      const results = await queryFTS(db, ['docs'], 'vue router guide', { fields: ['title', 'content'] })
+
+      expect(results.map(r => r.id)).toEqual(['/all-terms'])
+    })
+
+    it.each([
+      { query: 'Vue & Router' },
+      { query: ' Vue Router ', minTermLength: 0 },
+      { query: 'vue - router' },
+      { query: 'vue "" router' },
+    ])('should match both words and ignore separators in "$query"', async ({ query, ...options }) => {
+      await buildFTSIndex(db, 'docs', createMockQueryBuilder([
+        { path: '/vue-only', title: 'Vue Guide', description: 'Reactive components' },
+        { path: '/router-only', title: 'Setup', description: 'Configure router paths' },
+        { path: '/cross-field', title: 'Vue Setup', description: 'Configure router paths' },
+        { path: '/same-field', title: 'Vue & Router', description: 'Intro' },
+      ]))
+
+      const results = await queryFTS(db, ['docs'], query, { fields: ['title', 'content'], ...options })
+
+      expect(results.map(r => r.id).sort()).toEqual(['/cross-field', '/same-field'])
+    })
   })
 })
 
