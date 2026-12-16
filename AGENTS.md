@@ -17,7 +17,7 @@
 ## Where a file goes
 
 - Code that calls `@nuxt/kit`: `src/build/<concern>.ts`, exporting a `setup<Concern>(nuxt, …)` function.
-- A Nitro route or middleware: `src/runtime/server/handlers/`. A Nitro plugin: `src/runtime/server/plugins/`.
+- A Nitro route or middleware: `src/runtime/server/handlers/`. A Nitro plugin: `src/runtime/server/plugins/`, or `src/runtime/server/presets/<preset>/` when only that preset adds it.
 - The `content` a project gets without its own entry file: `src/runtime/server/entries/default.ts` for the server and `src/runtime/app/entries/default.ts` for the app. With `compatibilityVersion: 3`, the app gets `src/runtime/v3/app/entry.ts` and the server one of `src/runtime/v3/server/entries/`.
 - A v3 behavior: `src/runtime/v3`, plugged in through a virtual module or an option of a `setup*` function. Don't branch on `compatibilityVersion` outside `src/module.ts`.
 
@@ -25,6 +25,10 @@
 
 - A test that boots no Nuxt app goes in `test/unit`, at the path of the source file it tests: `src/build/entry.ts` is tested in `test/unit/build/entry.test.ts`. `pnpm test:unit` runs them.
 - A test that boots a fixture from `test/fixtures` goes in `test/e2e`, and one that boots an app from `examples/` in `test/examples`.
+
+## Code style
+
+- Keep ternaries short. Don't nest them, and don't put several chained or nested calls in a branch: assign that value to a variable named for what it holds, then branch on it.
 
 ## Rules the code doesn't show
 

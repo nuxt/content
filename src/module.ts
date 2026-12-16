@@ -7,6 +7,7 @@ import { setupDev } from './build/dev'
 import { resolveAppContentEntry, resolveServerContentEntry, resolveWorkerContentEntry } from './build/entry'
 import { resolveHighlightOptions, setupHighlight } from './build/highlight'
 import { setupMedia } from './build/media'
+import { resolvePreset } from './build/presets'
 import { setupSnapshots } from './build/snapshots'
 import { resolveTocOptions } from './build/toc'
 import { setupTypes } from './build/typegen'
@@ -64,6 +65,7 @@ export default defineNuxtModule<ModuleOptions>({
       'import.meta.content.highlight': highlight,
       'import.meta.content.toc': toc,
       'import.meta.content.anchorLinks': anchorLinks,
+      'import.meta.content.payloadExtraction': !!nuxt.options.experimental.payloadExtraction,
       ...v3?.defines,
     }
     const alias = {
@@ -116,6 +118,7 @@ export default defineNuxtModule<ModuleOptions>({
       : {}
 
     setupSnapshots(nuxt, names, { isPublic: !!(appContentEntry || workerEntry || v3), buildCommits })
+    resolvePreset(nuxt).setup?.(nuxt, { resolve, following: followingInstances })
     addServerImports({ name: 'content', from: serverEntry })
     addServerHandler({ route: `${CONTENT_BASE_PATH}/**`, handler: { nuxt: resolve(`./runtime/server/handlers/api${nuxt.options.dev ? '.dev' : ''}`) } })
 

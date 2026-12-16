@@ -1,6 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import defu from 'defu'
 import type { Nuxt } from 'nuxt/schema'
 import { CONTENT_BASE_PATH } from '../runtime/shared/constants'
 
@@ -16,13 +15,6 @@ export function setupSnapshots(nuxt: Nuxt, names: string[], options: { isPublic:
 
     const isRedirected = (name: string) => !nitro.options.static && Object.hasOwn(options.buildCommits, name)
     const basePath = (name: string) => isRedirected(name) ? `${CONTENT_BASE_PATH}/at/${encodeURIComponent(options.buildCommits[name]!)}` : CONTENT_BASE_PATH
-
-    // TODO: handle multi providers
-    if (names.some(isRedirected)) {
-      const setISR = (route: string, isr: boolean) => nitro.options.routeRules[`${CONTENT_BASE_PATH}/${route}`] = defu(nitro.options.routeRules[`${CONTENT_BASE_PATH}/${route}`], { isr })
-      for (const route of ['head/**', 'manifest.json', 'manifest/**', 'snapshot/**']) setISR(route, false)
-      setISR('at/**', true)
-    }
 
     nitro.hooks.hook('prerender:routes', (routes) => {
       for (const name of names) {

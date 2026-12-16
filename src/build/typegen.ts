@@ -106,6 +106,8 @@ readonly highlight: false | { themes: { light?: string, dark?: string }, langs: 
 readonly toc: { depth: number, searchDepth: number }
 /** Heading tags that link to themselves, resolved from \`content.renderer.anchorLinks\`. */
 readonly anchorLinks: string[]
+/** Resolved \`experimental.payloadExtraction\`: ISR and cached routes serve their payload as \`_payload.json\`. */
+readonly payloadExtraction: boolean
 }
 }
 }
