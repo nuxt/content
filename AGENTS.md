@@ -26,6 +26,10 @@
 - A test that boots no Nuxt app goes in `test/unit`, at the path of the source file it tests: `src/build/entry.ts` is tested in `test/unit/build/entry.test.ts`. `pnpm test:unit` runs them.
 - A test that boots a fixture from `test/fixtures` goes in `test/e2e`, and one that boots an app from `examples/` in `test/examples`.
 
+## Code style
+
+- Keep ternaries short. Don't nest them, and don't put several chained or nested calls in a branch: assign that value to a variable named for what it holds, then branch on it.
+
 ## Rules the code doesn't show
 
 - Resolve a runtime file with the `resolve` of `src/module.ts` and pass the path down. A resolver created in `src/build` points at `src/build` in a stubbed build and at `dist` in a real one.

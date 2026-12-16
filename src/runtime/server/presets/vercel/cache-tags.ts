@@ -64,7 +64,8 @@ function tagNitro2(nitroApp: NitroApp) {
   h3App.options.onError = async (error, event) => {
     const reads = pending.get(event)
     await send(event)
-    return reads ? requests.run(reads, () => onError?.(error, event)) : onError?.(error, event)
+    const renderError = () => onError?.(error, event)
+    return reads ? requests.run(reads, renderError) : renderError()
   }
 }
 

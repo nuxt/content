@@ -1,6 +1,6 @@
 import { matchRouteRules, useRuntimeConfig } from 'nuxt/server'
 import { content } from '#content/server'
-import { instancesOf, isHub, type ContentSurface } from '../../../shared/instances'
+import { instancesOf, type ContentSurface } from '../../../shared/instances'
 
 // Partials (`_partial.md`) and metadata (`.navigation.yml`) are documents no page renders.
 const isPage = (path: string) => !path.split('/').some(segment => segment.startsWith('_') || segment.startsWith('.'))
@@ -16,17 +16,20 @@ export default () => {
       const result = await refresh()
       // The instance already moved to the new commit: losing its tags and purge URLs would leave them unrecoverable.
       try {
+        let paths = result.changed
         // Every page renders the navigation; a hub merges it across instances.
-        const paths = result.navigation ? (await (isHub(surface) ? surface.list() : surface.list())).map(item => item.path) : result.changed
+        if (result.navigation) {
+          const documents = await Promise.all(instancesOf(surface).map(item => item.list()))
+          paths = documents.flat().map(item => item.path)
+        }
         const routes = [...new Set(paths.filter(isPage))].sort()
         const base = useRuntimeConfig().app.baseURL.replace(/\/+$/, '')
         // As Nuxt's renderer: a payload is extracted at runtime only for an ISR or cached route.
-        const payloads = import.meta.content.payloadExtraction
-          ? routes.filter((route) => {
-              const rules = matchRouteRules(route)
-              return rules.isr || rules.cache
-            })
-          : []
+        const isCached = (route: string) => {
+          const rules = matchRouteRules(route)
+          return rules.isr || rules.cache
+        }
+        const payloads = import.meta.content.payloadExtraction ? routes.filter(isCached) : []
         result.urls.warm.push(...new Set([
           ...routes.map(route => base + encodeURI(route)),
           ...payloads.map(route => `${base}${route === '/' ? '' : encodeURI(route)}/_payload.json`),

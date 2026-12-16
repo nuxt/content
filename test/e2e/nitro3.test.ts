@@ -16,7 +16,8 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
   // Shared, so a test selected alone still builds before it starts the server.
   let build: Promise<string> | undefined
   it.skipIf(!existsSync(nuxtBin) && !process.env.CI).each(['prepare', 'build'])('%s runs without the Nitro v2 compatibility layer', async (command) => {
-    expect(await (command === 'build' ? build ??= run('build') : run(command))).not.toMatch(/NUXT_B900[123]/)
+    const output = command === 'build' ? build ??= run('build') : run(command)
+    expect(await output).not.toMatch(/NUXT_B900[123]/)
   }, 120_000)
 
   it.skipIf(!existsSync(nuxtBin) && !process.env.CI)('tags a response with the content it read', async () => {
