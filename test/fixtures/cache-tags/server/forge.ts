@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 import { fake } from 'forges/fake'
 
-const c1 = { 'docs/index.md': '# Home', 'docs/guide.md': '# Guide\n\nThe guide.\n\nFirst version.', 'docs/other.md': '# Other' }
-const c2 = { ...c1, 'docs/guide.md': '# Guide\n\nThe guide.\n\nSecond version.' }
+const c1 = { 'docs/index.md': '# Home', 'docs/guide.md': '# Guide\n\nThe guide.\n\nFirst version.', 'docs/other.md': '# Other', 'docs/_partial.md': '# Partial\n\nThe partial.\n\nFirst version.', 'docs/.navigation.yml': 'title: Docs' }
+const c2 = { ...c1, 'docs/guide.md': '# Guide\n\nThe guide.\n\nSecond version.', 'docs/_partial.md': '# Partial\n\nThe partial.\n\nSecond version.' }
 const c3 = { ...c2, 'docs/missing.md': '# Missing' }
 const commits: Record<string, Record<string, string>> = { c1, c2, c3 }
 

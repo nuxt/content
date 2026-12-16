@@ -53,7 +53,8 @@ describe('a source following a branch, with a shared cache driver', async () => 
       tags: ['content:path:/', 'content:path:/new', 'content:path:/old', 'content:query', 'content:search', 'content:list', 'content:navigation'],
       urls: {
         purge: ['manifest.json', 'manifest/default.json', 'snapshot/default.json', 'navigation', 'get/', 'get/new', 'get/old'].map(path => `/__nuxt_content/${path}`),
-        warm: ['/__nuxt_content/at/d3/manifest/default.json', '/__nuxt_content/at/d3/snapshot/default.json'],
+        // No ISR or cache rule, so Nuxt extracts no payload to warm.
+        warm: ['/__nuxt_content/at/d3/manifest/default.json', '/__nuxt_content/at/d3/snapshot/default.json', '/', '/new'],
       },
     })
     expect(await fetch(`${url}/__nuxt_content/get/`).then(response => response.text())).toContain('Docs at d3')

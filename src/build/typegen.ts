@@ -99,6 +99,8 @@ declare module 'nuxt/schema' {
   interface NuxtServerHooks {
     /** Called before the \`vercel\` preset attaches a response's cache tags. Edit \`tags\` in place. */
     'content:cache-tags': (tags: string[], extra: { event: NuxtRequestEvent }) => ServerHookResult
+    /** Called with the page routes the \`vercel\` preset adds to \`refresh().urls.warm\` for the instance \`name\`, before it adds their payloads. Filter or remap \`routes\` in place. */
+    'content:warm-routes': (routes: string[], extra: { name: string }) => ServerHookResult
   }
 }
 
@@ -122,6 +124,8 @@ readonly highlight: false | { themes: { light?: string, dark?: string }, langs: 
 readonly toc: { depth: number, searchDepth: number }
 /** Heading tags that link to themselves, resolved from \`content.renderer.anchorLinks\`. */
 readonly anchorLinks: string[]
+/** Resolved \`experimental.payloadExtraction\`: ISR and cached routes serve their payload as \`_payload.json\`. */
+readonly payloadExtraction: boolean
 }
 }
 }

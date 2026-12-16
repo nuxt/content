@@ -4,5 +4,5 @@ import { head } from '../forge'
 
 export default defineEventHandler(async (event) => {
   head.sha = (await readBody<{ head: string }>(event)).head
-  return (await content.refresh()).tags
+  return content.refresh()
 })

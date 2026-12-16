@@ -65,6 +65,7 @@ export default defineNuxtModule<ModuleOptions>({
       'import.meta.content.highlight': highlight,
       'import.meta.content.toc': toc,
       'import.meta.content.anchorLinks': anchorLinks,
+      'import.meta.content.payloadExtraction': !!nuxt.options.experimental.payloadExtraction,
       ...v3?.defines,
     }
     const alias = {

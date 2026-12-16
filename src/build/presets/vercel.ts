@@ -9,6 +9,7 @@ export default {
     // In dev, `/__nuxt_content` reads in the module process, which Nitro can't see.
     if (nuxt.options.dev) return
     addNitroPlugin(resolve('./runtime/server/presets/vercel/cache-tags'))
+    if (following.length) addNitroPlugin(resolve('./runtime/server/presets/vercel/warm-routes'))
 
     nuxt.hook('nitro:init', (nitro) => {
       if (!following.length || nitro.options.static) return
