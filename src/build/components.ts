@@ -39,8 +39,17 @@ interface Candidate {
   lazy: boolean
 }
 
+export type ContentComponentResolver = (
+  file: { path: string, pascalName: string, lazy: boolean },
+  usedComponents?: Set<string>,
+) => Pick<Candidate, 'name' | 'lazy'> | undefined
+
 /** Register `<ContentDocument>`, `<Binding>`, `<Markdown>` and the `#content/components` map `<ContentDocument>` renders tags with. */
-export function setupComponents(nuxt: Nuxt, options: { document: string, binding: string, flatContent: boolean }, readContent: ContentReader | undefined) {
+export function setupComponents(
+  nuxt: Nuxt,
+  options: { document: string, binding: string, resolveContentComponent?: ContentComponentResolver },
+  readContent: ContentReader | undefined,
+) {
   addComponent({ name: 'ContentDocument', filePath: options.document })
   // Priority -1 lets an app's own `Binding` or `ProseBinding` win.
   addComponent({ name: 'Binding', filePath: options.binding, priority: -1 })
@@ -60,7 +69,7 @@ export function setupComponents(nuxt: Nuxt, options: { document: string, binding
       nuxt.apps.default?.components ?? [],
       nuxt.options._layers.map(layer => layer.config.srcDir),
       readContent && await (usedComponents ||= collectUsedComponents(readContent)),
-      options.flatContent,
+      options.resolveContentComponent,
     ),
     write: true,
   })
@@ -122,9 +131,14 @@ async function collectUsedComponents(readContent: ContentReader): Promise<Set<st
  * @param usedComponents Component names used by the documents (see {@link collectContentComponents}).
  *   When set, project and module components are only added if a document uses them, so the
  *   build doesn't compile every component of the app. Left unset in dev, where documents change live.
- * @param flatContent Use Nuxt's unprefixed names and lazy-load only referenced content components.
+ * @param resolveContentComponent Choose the tag and loading mode for a file in `components/content`, or skip it.
  */
-export function componentsTemplate(components: NuxtComponent[], srcDirs: string[], usedComponents?: Set<string>, flatContent = false) {
+export function componentsTemplate(
+  components: NuxtComponent[],
+  srcDirs: string[],
+  usedComponents?: Set<string>,
+  resolveContentComponent: ContentComponentResolver = ({ path, lazy }) => ({ name: toComponentName(path), lazy }),
+) {
   const contentDirs = srcDirs.map(dir => join(dir, 'components/content/'))
   // Winner per tag, keyed by the name without the `Prose` prefix. Candidates of the same rank
   // keep the first one: a component can be registered twice (client and server) or by several layers.
@@ -143,11 +157,9 @@ export function componentsTemplate(components: NuxtComponent[], srcDirs: string[
     if (contentDir) {
       const relativePath = component.filePath.slice(contentDir.length)
       const lazy = LAZY_COMPONENT_FILE_RE.test(relativePath)
-      const flatName = lazy ? component.pascalName.replace(/Lazy$/, '') : component.pascalName
       const path = relativePath.replace(lazy ? LAZY_COMPONENT_FILE_RE : COMPONENT_FILE_RE, '')
-      const name = flatContent ? flatName : toComponentName(path)
-      if (flatContent && usedComponents && !usedComponents.has(name)) continue
-      if (name) consider({ name, rank: PROSE_RE.test(name) ? Rank.ContentProse : Rank.Content, component, lazy: flatContent || lazy })
+      const resolved = resolveContentComponent({ path, pascalName: component.pascalName, lazy }, usedComponents)
+      if (resolved?.name) consider({ ...resolved, rank: PROSE_RE.test(resolved.name) ? Rank.ContentProse : Rank.Content, component })
       continue
     }
 

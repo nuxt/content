@@ -138,7 +138,7 @@ export default defineNuxtModule<ModuleOptions>({
     setupComponents(nuxt, {
       document: resolve('./runtime/app/components/ContentDocument'),
       binding: resolve('./runtime/app/components/Binding'),
-      flatContent: !!v3,
+      resolveContentComponent: v3?.resolveContentComponent,
     }, readContent)
     if (workerEntry) {
       await setupWorker(nuxt, { entry: workerEntry, names, runtime: resolve('./runtime/app/worker/index'), client: resolve('./runtime/app/worker/client') })
