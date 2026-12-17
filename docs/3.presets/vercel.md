@@ -3,11 +3,11 @@ title: Vercel
 description: How Nuxt Content tags cached responses and lists the pages to warm after a refresh on Vercel.
 ---
 
-Nuxt Content uses the Vercel preset when Nitro targets Vercel, or when the build runs on Vercel without a Nitro preset. The preset tags each response with the content it read, so a `refresh()` can purge exactly the responses it made stale.
+Nuxt Content uses the Vercel preset when Nitro targets Vercel, or when the build runs on Vercel without a Nitro preset. The preset tags each response with the content it read, so a [`refresh()`](/modules/content/guide/sources#refresh-content) can purge exactly the responses it made stale.
 
 ## Pages to warm after a refresh
 
-For an instance that follows a branch, `refresh()` adds the pages it changed, and their payloads, to `urls.warm`. ISR serves these pages stale until a request renders them again, so you can request each URL to render it before your visitors do.
+For an instance that [follows a branch](/modules/content/guide/sources#follow-a-branch), `refresh()` adds the pages it changed, and their payloads, to `urls.warm`. ISR serves these pages stale until a request renders them again, so you can request each URL to render it before your visitors do.
 
 When the navigation of the instance changes, `urls.warm` lists every page of that instance, since each of its pages renders the navigation.
 
