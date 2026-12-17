@@ -348,16 +348,15 @@ export async function queryFTS(
     selectClause += `, snippet(${FTS_TABLE}, 5, '${pre}', '${post}', '...', ${around}) as snippet_content`
   }
 
-  const terms = query.split(/\s+/).filter(t => t.length >= minTermLength)
+  const terms = query.split(/\s+/).filter(t => t.length >= Math.max(1, minTermLength))
   if (!terms.length) return []
 
-  const ftsQuery = terms.map((term) => {
-    const escaped = term.replace(/"/g, '""')
-    if (fields?.length) {
-      return fields.map(f => `${f} : "${escaped}"*`).join(' OR ')
-    }
-    return `"${escaped}"*`
-  }).join(' ')
+  const columnFilter = !fields?.length
+    ? ''
+    : fields.length === 1
+      ? `${fields[0]} : `
+      : `{${fields.join(' ')}} : `
+  const ftsQuery = terms.map(term => `${columnFilter}"${term.replace(/"/g, '""')}"*`).join(' ')
 
   const sql = `SELECT ${selectClause} FROM ${FTS_TABLE} WHERE ${FTS_TABLE} MATCH ? AND ${collectionFilter} ORDER BY rank LIMIT ?`
   const params = [ftsQuery, ...collections, limit]
