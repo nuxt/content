@@ -5,7 +5,6 @@ import type {
   QueryField,
   SourceQueryBuilder,
 } from 'comark-content/database/utils/query'
-import type { Node } from 'comark'
 import type { Toc } from 'comark/plugins/toc'
 
 export interface MinimarkBody<Nodes = ContentFile['nodes']> {
@@ -27,7 +26,7 @@ export interface MinimarkBody<Nodes = ContentFile['nodes']> {
  * - `meta` — the file metadata; it also mirrors the frontmatter, since v3 stored
  *   fields outside the schema there.
  * - `nodes`/`frontmatter` — the Comark document fields, so the document can be passed
- *   to `<ContentDocument>` as is. Only `body.value` serializes object and array bindings.
+ *   to `<ContentDocument>` as is. `nodes` is the same array as `body.value`.
  */
 export type FullFile<Item> = Item extends ContentListFile<infer Data>
   ? Data & {
@@ -99,19 +98,6 @@ function pageDefaults({ data, meta }: Pick<ContentFile, 'data' | 'meta'>) {
   }
 }
 
-function toMinimark(node: Node): Node {
-  if (typeof node === 'string' || node[0] === null) return node
-
-  const [tag, attrs, ...children] = node
-  const props = { ...attrs }
-  for (const [key, value] of Object.entries(attrs)) {
-    if (key.startsWith(':') && typeof value === 'object' && value !== null) {
-      props[key] = JSON.stringify(value)
-    }
-  }
-  return [tag, props, ...children.map(toMinimark)]
-}
-
 async function hydrate<Item extends ContentListFile>(
   content: Pick<ComarkContent, 'get'>,
   item: Item,
@@ -128,7 +114,7 @@ async function hydrate<Item extends ContentListFile>(
     path: source.path,
     stem: source.meta.stem,
     extension: source.meta.extension,
-    body: { type: 'minimark', value: source.nodes.map(toMinimark), toc: (source.meta as { toc?: Toc }).toc },
+    body: { type: 'minimark', value: source.nodes, toc: (source.meta as { toc?: Toc }).toc },
     // v3 kept frontmatter outside the schema under `meta` (`meta.sitemap`,
     // `meta.modifiedAt`), so mirror the frontmatter there too. The file meta wins
     // on conflict: `meta.key` identifies the document (e.g. for `<ContentDocument>`).

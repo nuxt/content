@@ -41,6 +41,20 @@ Compared to v3's `<ContentRenderer>`:
 
 `<ContentRenderer>` still works as a deprecated alias, as part of the v3 compatibility layer, and keeps the `empty` slot, component names and `body`-only documents. It's registered while `content.compatibilityVersion` is `3` (the default), its generated type is marked `@deprecated`, and in development it logs a warning once. With `compatibilityVersion: 4`, only `<ContentDocument>` is registered.
 
+## Reading component bindings
+
+If you only render documents with `<ContentRenderer>` or `<ContentDocument>`, you don't need to change how you pass bindings.
+
+If you read `body.value` directly, Nuxt Content v4 exposes object and array bindings as JavaScript values, even with `compatibilityVersion: 3`. For example, Comark parses `:props='{"color":"neutral"}'` as an object, while `:collapse="true"` remains a string.
+
+To support both v3 and v4, check the type before parsing a JSON binding:
+
+```diff
+- const props = JSON.parse(attributes[':props'])
++ const value = attributes[':props']
++ const props = typeof value === 'string' ? JSON.parse(value) : value
+```
+
 ## Server config
 
 ```ts
