@@ -6,6 +6,7 @@ import defu from 'defu'
 import type { Nuxt } from 'nuxt/schema'
 import type { ContentSurface } from '../runtime/shared/instances'
 import { resolveContentConfigCollections } from '../runtime/v3/config/evaluate'
+import type { FieldSchema } from '../runtime/v3/config/schema'
 import type { ResolvedContentCollections } from '../runtime/v3/config/types'
 import { serverPlugins } from '../runtime/v3/server/content-plugins'
 import type { TypegenOptions } from './typegen'
@@ -80,10 +81,25 @@ export function warnIgnoredContentConfigs(nuxt: Nuxt) {
   }
 }
 
-/**
- * v3 typed `seo` as `{ title?, description? } & Record<string, any>`, so extra keys like `seo.ogImage` type-check.
- * Comark's JSON Schema can't express open objects, so the rendered type is widened instead.
- */
+// Comark shares one shape per type, so render each union branch independently.
+function renderBranch(schema: FieldSchema, depth: number): string {
+  if (schema.v3Literals) return schema.v3Literals.join(' | ') || 'never'
+  if (schema.anyOf) return schema.anyOf.map(branch => renderBranch(branch, depth)).join(' | ') || 'never'
+  if (schema.type === 'array') return `Array<${renderBranch(schema.items ?? {}, depth)}>`
+  if (schema.type === 'object') {
+    const entries = Object.entries(schema.properties ?? {})
+    if (!entries.length) return 'Record<string, unknown>'
+    const pad = '  '.repeat(depth)
+    const fields = entries.map(([key, field]) => {
+      const name = /^[A-Z_$][\w$]*$/i.test(key) ? key : JSON.stringify(key)
+      const optional = schema.required?.includes(key) ? '' : '?'
+      return `${pad}  ${name}${optional}: ${renderBranch(field, depth + 1)};`
+    })
+    return `{\n${fields.join('\n')}\n${pad}}`
+  }
+  return typeof schema.type === 'string' ? schema.type : 'unknown'
+}
+
 function withV3FieldTypes(hooks: AnyComarkContent['hooks']): AnyComarkContent['hooks'] {
   return {
     ...hooks,
@@ -91,10 +107,9 @@ function withV3FieldTypes(hooks: AnyComarkContent['hooks']): AnyComarkContent['h
       await (hooks.callHook as (name: string, ...args: unknown[]) => Promise<unknown>)(name, ...args)
       if (name !== 'typegen:field') return
       const ctx = args[0] as TypegenFieldContext
-      if ('enum' in ctx.schema && Array.isArray(ctx.schema.enum)) {
-        const literals = ctx.schema.enum.map(value => JSON.stringify(value)).join(' | ')
-        ctx.type = ctx.type.replace(/^string\b/, () => literals)
-      }
+      const schema: FieldSchema = ctx.schema
+      if (schema.anyOf || schema.v3Literals) ctx.type = renderBranch(schema, ctx.path.length)
+      // v3 allows extra keys like `seo.ogImage`.
       if (ctx.path.length === 1 && (ctx.path[0] === 'seo' || ctx.path[0] === 'data.seo')) {
         ctx.type = `(${ctx.type}) & Record<string, any>`
       }

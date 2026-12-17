@@ -23,26 +23,31 @@ describe('resolveContentConfigs', () => {
   })
 })
 
-describe('setupV3', () => {
-  it.each(['zod', '@nuxt/content'])('generates optional collection fields from %s', async (from) => {
+describe.each(['zod', '@nuxt/content'])('collection types from %s', (from) => {
+  async function generate(fields: string) {
     const { nuxt, rootDir } = await createProject([])
     const module = from === 'zod' ? fileURLToPath(import.meta.resolve('zod')) : from
     writeFileSync(join(rootDir, 'content.config.ts'), `
       import { z } from ${JSON.stringify(module)}
       const Button = z.object({ label: z.string(), alt: z.string().optional() })
-      const schema = z.object({
-        badge: z.union([z.string(), Button]).optional(),
-        links: z.array(Button).optional(),
-        breakLine: z.boolean().optional(),
-        framework: z.enum(['nuxt', 'vue']).optional(),
-        action: z.union([z.literal('back'), Button]),
-      })
+      const schema = z.object({ ${fields} })
       export default { collections: { docs: { type: 'data', source: '**', schema } } }
     `)
     const { typegen } = setupV3(nuxt, resolve, {})
-    const source = { parsed: true as const, snapshot: () => ({ items: [], time: 0 }), schema: typegen.declaredSchema('docs') }
+    const schema = JSON.parse(JSON.stringify(typegen.declaredSchema('docs')))
+    const source = { parsed: true as const, snapshot: () => ({ items: [], time: 0 }), schema }
     const content = comarkContent('docs', { source })
-    const types = await generateSourceTypes({ ...content, hooks: typegen.hooks(content.hooks) })
+    return generateSourceTypes({ ...content, hooks: typegen.hooks(content.hooks) })
+  }
+
+  it('generates optional collection fields', async () => {
+    const types = await generate(`
+      badge: z.union([z.string(), Button]).optional(),
+      links: z.array(Button).optional(),
+      breakLine: z.boolean().optional(),
+      framework: z.enum(['nuxt', 'vue']).optional(),
+      action: z.union([z.literal('back'), Button]),
+    `)
     expect(types).toContain(`export interface DocsData {
   badge?: string | {
     label: string;
@@ -62,6 +67,33 @@ describe('setupV3', () => {
     expect(types).toContain(`'data.framework'?: "nuxt" | "vue";`)
   })
 
+  it('keeps object and array alternatives separate', async () => {
+    const types = await generate(`
+      item: z.union([z.object({ a: z.string() }), z.object({ b: z.number().optional() })]),
+      values: z.union([z.array(z.string()), z.array(z.number())]),
+    `)
+    expect(types).toContain(`item: {
+    a: string;
+  } | {
+    b?: number;
+  };`)
+    expect(types).toContain(`'data.item': {`)
+    expect(types).toContain('values: Array<string> | Array<number>;')
+  })
+
+  it('keeps non-string literals alongside unrestricted strings', async () => {
+    const types = await generate('value: z.union([z.literal(1), z.string(), z.literal(false)])')
+    expect(types).toContain('value: 1 | string | false;')
+  })
+
+  it('preserves bigint and undefined literals through serialization', async () => {
+    const types = await generate('id: z.literal(1n), missing: z.literal(undefined).optional()')
+    expect(types).toContain('id: 1n;')
+    expect(types).toContain('missing?: undefined;')
+  })
+})
+
+describe('setupV3', () => {
   it('builds the server entry from the `content.config.ts` files', async () => {
     const { nuxt } = await createProject(['content.config.ts'])
     expect(setupV3(nuxt, resolve, {}).serverEntry).toBe('/module/runtime/v3/server/entries/config')

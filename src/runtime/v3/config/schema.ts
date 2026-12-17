@@ -134,7 +134,14 @@ export function toComarkSchema(schema: unknown): FieldSchema | undefined {
   if (node) return resolveSchema(node)
 }
 
-type FieldSchema = JsonSchema & { enum?: unknown[] }
+export type FieldSchema = JsonSchema & { anyOf?: FieldSchema[], v3Literals?: string[] }
+
+// Collection schemas cross a JSON boundary before type generation.
+function literalType(value: unknown): string {
+  if (typeof value === 'bigint') return `${value}n`
+  if (value === undefined) return 'undefined'
+  return JSON.stringify(value)
+}
 
 function resolveSchema(node: ZNode): FieldSchema {
   const [arg] = node.__zargs
@@ -144,27 +151,9 @@ function resolveSchema(node: ZNode): FieldSchema {
     case 'array':
       return { type: 'array', items: toComarkSchema(arg) ?? {} }
     case 'union': {
-      const types = new Set<string>()
-      const literals: unknown[] = []
-      const schema: FieldSchema = {}
-      for (const option of arg as unknown[]) {
-        const field = toComarkSchema(option)
-        if (!field?.type) return {}
-        for (const type of [field.type].flat()) {
-          if (type === 'string' && field.enum) literals.push(...field.enum)
-          else types.add(type)
-        }
-        if (field.properties) {
-          schema.properties = field.properties
-          schema.required = field.required
-        }
-        if (field.items) schema.items = field.items
-      }
-      // Put the literal branch first so the v3 hook never replaces a nested string.
-      if (literals.length && !types.has('string')) {
-        return { ...schema, type: ['string', ...types], enum: literals }
-      }
-      return { ...schema, type: [...types] }
+      const anyOf = (arg as unknown[]).map(option => toComarkSchema(option) ?? {})
+      const types = anyOf.flatMap(field => field.type ?? [])
+      return { type: [...new Set(types)], anyOf }
     }
     case 'number':
       return { type: 'number' }
@@ -173,9 +162,9 @@ function resolveSchema(node: ZNode): FieldSchema {
     case 'record':
       return { type: 'object' }
     case 'enum':
-      return { type: 'string', enum: Object.values(arg as object) }
+      return { type: 'string', v3Literals: Object.values(arg as object).map(literalType) }
     case 'literal':
-      return { type: 'string', enum: [arg].flat() }
+      return { type: 'string', v3Literals: [arg].flat().map(literalType) }
     case 'string':
       return { type: 'string' }
     default:
