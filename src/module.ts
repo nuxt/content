@@ -21,6 +21,7 @@ import { join } from 'pathe'
 import htmlTags from '@nuxtjs/mdc/runtime/parser/utils/html-tags-list'
 import { kebabCase, pascalCase } from 'scule'
 import defu from 'defu'
+import { shouldPrerenderCollectionDump } from './utils/route-rules'
 import { version } from '../package.json'
 import { generateCollectionInsert, generateCollectionTableDefinition } from './utils/collection'
 import { componentsManifestTemplate, contentTypesTemplate, fullDatabaseRawDumpTemplate, manifestTemplate, moduleTemplates } from './utils/templates'
@@ -186,7 +187,9 @@ export default defineNuxtModule<ModuleOptions>({
     manifest.collections.forEach((collection) => {
       if (!collection.private) {
         const key = `/__nuxt_content/${collection.name}/sql_dump.txt`
-        nuxt.options.routeRules![key] = defu(nuxt.options.routeRules![key], { prerender: true })
+        if (shouldPrerenderCollectionDump(key, nuxt.options.routeRules, nuxt.options.nitro?.routeRules)) {
+          nuxt.options.routeRules![key] = defu(nuxt.options.routeRules![key], { prerender: true })
+        }
       }
     })
 
