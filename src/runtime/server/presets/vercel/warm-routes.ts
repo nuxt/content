@@ -8,20 +8,16 @@ const isPage = (path: string) => !path.split('/').some(segment => segment.starts
 /** Add the pages a refresh changed, and their payloads, to `urls.warm`: ISR serves them stale until a request renders them again. */
 export default () => {
   if (import.meta.prerender) return
-  const surface = content as ContentSurface
-  for (const instance of instancesOf(surface)) {
+  for (const instance of instancesOf(content as ContentSurface)) {
     if (!instance.getSource()?.followRef) continue
     const refresh = instance.refresh.bind(instance)
     instance.refresh = async () => {
       const result = await refresh()
       // The instance already moved to the new commit: losing its tags and purge URLs would leave them unrecoverable.
       try {
-        let paths = result.changed
-        // Every page renders the navigation; a hub merges it across instances.
-        if (result.navigation) {
-          const documents = await Promise.all(instancesOf(surface).map(item => item.list()))
-          paths = documents.flat().map(item => item.path)
-        }
+        // Every page of the instance renders its navigation.
+        // Pages that render another instance's navigation are only purged: the caller can warm them from the result.
+        const paths = result.navigation ? (await instance.list()).map(item => item.path) : result.changed
         const routes = [...new Set(paths.filter(isPage))].sort()
         const base = useRuntimeConfig().app.baseURL.replace(/\/+$/, '')
         // As Nuxt's renderer: a payload is extracted at runtime only for an ISR or cached route.
