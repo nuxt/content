@@ -89,8 +89,13 @@ function withV3FieldTypes(hooks: AnyComarkContent['hooks']): AnyComarkContent['h
     ...hooks,
     callHook: async (name: string, ...args: unknown[]) => {
       await (hooks.callHook as (name: string, ...args: unknown[]) => Promise<unknown>)(name, ...args)
+      if (name !== 'typegen:field') return
       const ctx = args[0] as TypegenFieldContext
-      if (name === 'typegen:field' && ctx.path.length === 1 && (ctx.path[0] === 'seo' || ctx.path[0] === 'data.seo')) {
+      if ('enum' in ctx.schema && Array.isArray(ctx.schema.enum)) {
+        const literals = ctx.schema.enum.map(value => JSON.stringify(value)).join(' | ')
+        ctx.type = ctx.type.replace(/^string\b/, () => literals)
+      }
+      if (ctx.path.length === 1 && (ctx.path[0] === 'seo' || ctx.path[0] === 'data.seo')) {
         ctx.type = `(${ctx.type}) & Record<string, any>`
       }
     },

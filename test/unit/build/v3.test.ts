@@ -1,4 +1,7 @@
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { comarkContent, generateSourceTypes } from 'comark-content'
 import { describe, it, expect, vi } from 'vitest'
 import { resolveContentConfigs, setupV3 } from '../../../src/build/v3'
 import { createProject } from './project'
@@ -21,6 +24,44 @@ describe('resolveContentConfigs', () => {
 })
 
 describe('setupV3', () => {
+  it.each(['zod', '@nuxt/content'])('generates optional collection fields from %s', async (from) => {
+    const { nuxt, rootDir } = await createProject([])
+    const module = from === 'zod' ? fileURLToPath(import.meta.resolve('zod')) : from
+    writeFileSync(join(rootDir, 'content.config.ts'), `
+      import { z } from ${JSON.stringify(module)}
+      const Button = z.object({ label: z.string(), alt: z.string().optional() })
+      const schema = z.object({
+        badge: z.union([z.string(), Button]).optional(),
+        links: z.array(Button).optional(),
+        breakLine: z.boolean().optional(),
+        framework: z.enum(['nuxt', 'vue']).optional(),
+        action: z.union([z.literal('back'), Button]),
+      })
+      export default { collections: { docs: { type: 'data', source: '**', schema } } }
+    `)
+    const { typegen } = setupV3(nuxt, resolve, {})
+    const source = { parsed: true as const, snapshot: () => ({ items: [], time: 0 }), schema: typegen.declaredSchema('docs') }
+    const content = comarkContent('docs', { source })
+    const types = await generateSourceTypes({ ...content, hooks: typegen.hooks(content.hooks) })
+    expect(types).toContain(`export interface DocsData {
+  badge?: string | {
+    label: string;
+    alt?: string;
+  };
+  links?: Array<{
+    label: string;
+    alt?: string;
+  }>;
+  breakLine?: boolean;
+  framework?: "nuxt" | "vue";
+  action: "back" | {
+    label: string;
+    alt?: string;
+  };
+}`)
+    expect(types).toContain(`'data.framework'?: "nuxt" | "vue";`)
+  })
+
   it('builds the server entry from the `content.config.ts` files', async () => {
     const { nuxt } = await createProject(['content.config.ts'])
     expect(setupV3(nuxt, resolve, {}).serverEntry).toBe('/module/runtime/v3/server/entries/config')
