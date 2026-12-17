@@ -264,10 +264,16 @@ describe('searchCollection FTS5', () => {
       expect(allCalls[0]!.params![0]).toBe('title : "setup"*')
     })
 
-    it('should support multiple fields with OR', async () => {
+    it('should search all columns when fields is empty', async () => {
+      await queryFTS(mockDb, ['docs'], 'setup', { fields: [] })
+
+      expect(allCalls[0]!.params![0]).toBe('"setup"*')
+    })
+
+    it('should use a column set for multiple fields', async () => {
       await queryFTS(mockDb, ['docs'], 'setup', { fields: ['title', 'content'] })
 
-      expect(allCalls[0]!.params![0]).toBe('title : "setup"* OR content : "setup"*')
+      expect(allCalls[0]!.params![0]).toBe('{title content} : "setup"*')
     })
 
     it('should use custom highlight tag', async () => {
@@ -333,10 +339,10 @@ describe('searchCollection FTS5', () => {
       expect(allCalls[0]!.sql).toContain('bm25(_fts_search, 0, 0, 20, 20, 0, 1, 0)')
     })
 
-    it('should group fields with OR and join terms with AND', async () => {
+    it('should apply the column set to each term with implicit AND', async () => {
       await queryFTS(mockDb, ['docs'], 'vue router', { fields: ['title', 'content'] })
 
-      expect(allCalls[0]!.params![0]).toBe('(title : "vue"* OR content : "vue"*) AND (title : "router"* OR content : "router"*)')
+      expect(allCalls[0]!.params![0]).toBe('{title content} : "vue"* {title content} : "router"*')
     })
 
     it('should keep implicit AND for multiple terms in a single field', async () => {
@@ -345,42 +351,24 @@ describe('searchCollection FTS5', () => {
       expect(allCalls[0]!.params![0]).toBe('title : "vue"* title : "router"*')
     })
 
-    it('should only group fields when multiple terms meet minTermLength', async () => {
+    it('should apply the column set only to terms meeting minTermLength', async () => {
       await queryFTS(mockDb, ['docs'], 'a vue b', { minTermLength: 2, fields: ['title', 'content'] })
       await queryFTS(mockDb, ['docs'], 'a vue b router', { minTermLength: 2, fields: ['title', 'content'] })
 
-      expect(allCalls[0]!.params![0]).toBe('title : "vue"* OR content : "vue"*')
-      expect(allCalls[1]!.params![0]).toBe('(title : "vue"* OR content : "vue"*) AND (title : "router"* OR content : "router"*)')
+      expect(allCalls[0]!.params![0]).toBe('{title content} : "vue"*')
+      expect(allCalls[1]!.params![0]).toBe('{title content} : "vue"* {title content} : "router"*')
     })
 
-    it('should escape double quotes in each field of a grouped term', async () => {
+    it('should ignore empty terms when minTermLength is zero', async () => {
+      await queryFTS(mockDb, ['docs'], ' Vue Router ', { minTermLength: 0, fields: ['title', 'content'] })
+
+      expect(allCalls[0]!.params![0]).toBe('{title content} : "Vue"* {title content} : "Router"*')
+    })
+
+    it('should escape double quotes in terms with a column set', async () => {
       await queryFTS(mockDb, ['docs'], 'vue "router"', { fields: ['title', 'content'] })
 
-      expect(allCalls[0]!.params![0]).toBe('(title : "vue"* OR content : "vue"*) AND (title : """router"""* OR content : """router"""*)')
-    })
-
-    it.each([
-      { query: 'Vue & Router' },
-      { query: ' Vue Router ', minTermLength: 0 },
-    ])('should only group searchable terms in "$query"', async ({ query, ...options }) => {
-      await queryFTS(mockDb, ['docs'], query, { fields: ['title', 'content'], ...options })
-
-      expect(allCalls[0]!.params![0]).toBe('(title : "Vue"* OR content : "Vue"*) AND (title : "Router"* OR content : "Router"*)')
-    })
-
-    it('should skip the database when all terms are separators', async () => {
-      const results = await queryFTS(mockDb, ['docs'], '& - ""', { fields: ['title', 'content'] })
-
-      expect(results).toEqual([])
-      expect(mockDb.all).not.toHaveBeenCalled()
-      expect(mockDb.first).not.toHaveBeenCalled()
-      expect(mockDb.exec).not.toHaveBeenCalled()
-    })
-
-    it('should preserve terms containing unicode61 token characters', async () => {
-      await queryFTS(mockDb, ['docs'], 'api_key 한글 é 123 \uE000')
-
-      expect(allCalls[0]!.params![0]).toBe('"api_key"* "한글"* "é"* "123"* "\uE000"*')
+      expect(allCalls[0]!.params![0]).toBe('{title content} : "vue"* {title content} : """router"""*')
     })
   })
 
@@ -560,9 +548,40 @@ describe('searchCollection FTS5 with SQLite', () => {
         { path: '/same-field', title: 'Vue & Router', description: 'Intro' },
       ]))
 
-      const results = await queryFTS(db, ['docs'], query, { fields: ['title', 'content'], ...options })
+      const results = await queryFTS(db, ['docs'], query, {
+        fields: ['title', 'content'],
+        snippet: { columns: ['title'] },
+        ...options,
+      })
 
       expect(results.map(r => r.id).sort()).toEqual(['/cross-field', '/same-field'])
+      expect(results.find(r => r.id === '/cross-field')!.snippets?.title).toBe('<mark>Vue</mark> Setup')
+    })
+
+    it.each(['₽', '🫶', '\u1885'])('should match "%s" on its own and with another term', async (term) => {
+      await buildFTSIndex(db, 'docs', createMockQueryBuilder([
+        { path: '/term-only', title: term, description: 'Guide' },
+        { path: '/vue-only', title: 'Vue', description: 'Guide' },
+        { path: '/both', title: 'Vue', description: term },
+      ]))
+
+      const single = await queryFTS(db, ['docs'], term, { fields: ['title', 'content'] })
+      const combined = await queryFTS(db, ['docs'], `vue ${term}`, { fields: ['title', 'content'] })
+
+      expect.soft(single.map(r => r.id).sort()).toEqual(['/both', '/term-only'])
+      expect(combined.map(r => r.id)).toEqual(['/both'])
+    })
+
+    it('should return no matches without a SQLite error for separators alone', async () => {
+      await buildFTSIndex(db, 'docs', createMockQueryBuilder([
+        { path: '/vue', title: 'Vue', description: 'Guide' },
+      ]))
+      const all = vi.spyOn(db, 'all')
+
+      const results = await queryFTS(db, ['docs'], '& - ""', { fields: ['title', 'content'] })
+
+      expect(results).toEqual([])
+      expect(all).toHaveResolvedWith([])
     })
   })
 })

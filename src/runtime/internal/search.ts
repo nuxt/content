@@ -348,20 +348,15 @@ export async function queryFTS(
     selectClause += `, snippet(${FTS_TABLE}, 5, '${pre}', '${post}', '...', ${around}) as snippet_content`
   }
 
-  // Skip fragments that the default FTS5 unicode61 tokenizer treats as separators.
-  const terms = query.split(/\s+/).filter(t => t.length >= minTermLength && /[\p{L}\p{N}\p{Co}]/u.test(t))
+  const terms = query.split(/\s+/).filter(t => t.length >= Math.max(1, minTermLength))
   if (!terms.length) return []
 
-  // FTS5 implicit AND binds more tightly than OR and cannot join parenthesized groups.
-  const groupPerTerm = Boolean(fields && fields.length > 1 && terms.length > 1)
-  const ftsQuery = terms.map((term) => {
-    const escaped = term.replace(/"/g, '""')
-    if (fields?.length) {
-      const fieldQuery = fields.map(f => `${f} : "${escaped}"*`).join(' OR ')
-      return groupPerTerm ? `(${fieldQuery})` : fieldQuery
-    }
-    return `"${escaped}"*`
-  }).join(groupPerTerm ? ' AND ' : ' ')
+  const columnFilter = !fields?.length
+    ? ''
+    : fields.length === 1
+      ? `${fields[0]} : `
+      : `{${fields.join(' ')}} : `
+  const ftsQuery = terms.map(term => `${columnFilter}"${term.replace(/"/g, '""')}"*`).join(' ')
 
   const sql = `SELECT ${selectClause} FROM ${FTS_TABLE} WHERE ${FTS_TABLE} MATCH ? AND ${collectionFilter} ORDER BY rank LIMIT ?`
   const params = [ftsQuery, ...collections, limit]
