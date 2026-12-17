@@ -44,10 +44,12 @@ async function fetchContent<T>(
   fetch: ContentFetch,
 ): Promise<T> {
   const headers = event ? getRequestHeaders(event) : {}
-  headers['accept-encoding'] = undefined // prevent unsupported enconding issue (https://github.com/nuxt/content/pull/3701)
+  // Delete (not `undefined`): `new Headers()` stringifies `undefined` values, which would
+  // send a literal `content-encoding: undefined` header on the internal request.
+  delete headers['accept-encoding'] // prevent unsupported encoding issue (https://github.com/nuxt/content/pull/3701)
   // The internal request has its own body, so never inherit the incoming request's body framing headers
   for (const name of ['content-length', 'transfer-encoding', 'content-encoding', 'expect']) {
-    headers[name] = undefined
+    delete headers[name]
   }
 
   const url = `/__nuxt_content/${collection}/${path}`
