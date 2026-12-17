@@ -59,7 +59,7 @@
   },
   "dependencies": {
     "@nuxt/kit": "^4.7.1",
-    "@nuxtjs/mdc": "^0.23.4",
+    "@nuxtjs/mdc": "^0.23.6",
     "@shikijs/langs": "^4.6.0",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "@standard-schema/spec": "^1.1.0",
