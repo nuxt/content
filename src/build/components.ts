@@ -6,7 +6,7 @@ import type { Component as NuxtComponent, Nuxt } from 'nuxt/schema'
 import type { ContentReader } from './content'
 
 const COMPONENT_FILE_RE = /\.(?:vue|ts)$/
-const LAZY_COMPONENT_FILE_RE = /\.lazy\.(?:vue|ts)$/
+export const LAZY_COMPONENT_FILE_RE = /\.lazy\.(?:vue|ts)$/
 const PROSE_RE = /^Prose(?=[A-Z])/
 /**
  * Tag name in documents -> Nuxt component name.
@@ -39,20 +39,11 @@ interface Candidate {
   lazy: boolean
 }
 
-export type ContentComponentResolver = (
-  file: { path: string, pascalName: string, lazy: boolean },
-  usedComponents?: Set<string>,
-) => Pick<Candidate, 'name' | 'lazy'> | undefined
-
 /** Register `<ContentDocument>`, `<Binding>`, `<Markdown>` and the `#content/components` map `<ContentDocument>` renders tags with. */
-export function setupComponents(
-  nuxt: Nuxt,
-  options: { document: string, binding: string, resolveContentComponent?: ContentComponentResolver },
-  readContent: ContentReader | undefined,
-) {
-  addComponent({ name: 'ContentDocument', filePath: options.document })
+export function setupComponents(nuxt: Nuxt, paths: { document: string, binding: string }, readContent: ContentReader | undefined) {
+  addComponent({ name: 'ContentDocument', filePath: paths.document })
   // Priority -1 lets an app's own `Binding` or `ProseBinding` win.
-  addComponent({ name: 'Binding', filePath: options.binding, priority: -1 })
+  addComponent({ name: 'Binding', filePath: paths.binding, priority: -1 })
   // `@comark/vue` only has a named export; `addComponent` would otherwise import `default`.
   addComponent({
     name: 'Markdown',
@@ -69,7 +60,6 @@ export function setupComponents(
       nuxt.apps.default?.components ?? [],
       nuxt.options._layers.map(layer => layer.config.srcDir),
       readContent && await (usedComponents ||= collectUsedComponents(readContent)),
-      options.resolveContentComponent,
     ),
     write: true,
   })
@@ -131,14 +121,8 @@ async function collectUsedComponents(readContent: ContentReader): Promise<Set<st
  * @param usedComponents Component names used by the documents (see {@link collectContentComponents}).
  *   When set, project and module components are only added if a document uses them, so the
  *   build doesn't compile every component of the app. Left unset in dev, where documents change live.
- * @param resolveContentComponent Choose the tag and loading mode for a file in `components/content`, or skip it.
  */
-export function componentsTemplate(
-  components: NuxtComponent[],
-  srcDirs: string[],
-  usedComponents?: Set<string>,
-  resolveContentComponent: ContentComponentResolver = ({ path, lazy }) => ({ name: toComponentName(path), lazy }),
-) {
+export function componentsTemplate(components: NuxtComponent[], srcDirs: string[], usedComponents?: Set<string>) {
   const contentDirs = srcDirs.map(dir => join(dir, 'components/content/'))
   // Winner per tag, keyed by the name without the `Prose` prefix. Candidates of the same rank
   // keep the first one: a component can be registered twice (client and server) or by several layers.
@@ -155,11 +139,17 @@ export function componentsTemplate(
 
     const contentDir = contentDirs.find(dir => component.filePath.startsWith(dir))
     if (contentDir) {
+      const contentName = component.meta?.contentName
+      if (typeof contentName === 'string') {
+        if (usedComponents && !usedComponents.has(contentName)) continue
+        consider({ name: contentName, rank: PROSE_RE.test(contentName) ? Rank.ContentProse : Rank.Content, component, lazy: true })
+        continue
+      }
+
       const relativePath = component.filePath.slice(contentDir.length)
       const lazy = LAZY_COMPONENT_FILE_RE.test(relativePath)
-      const path = relativePath.replace(lazy ? LAZY_COMPONENT_FILE_RE : COMPONENT_FILE_RE, '')
-      const resolved = resolveContentComponent({ path, pascalName: component.pascalName, lazy }, usedComponents)
-      if (resolved?.name) consider({ ...resolved, rank: PROSE_RE.test(resolved.name) ? Rank.ContentProse : Rank.Content, component })
+      const name = toComponentName(relativePath.replace(lazy ? LAZY_COMPONENT_FILE_RE : COMPONENT_FILE_RE, ''))
+      if (name) consider({ name, rank: PROSE_RE.test(name) ? Rank.ContentProse : Rank.Content, component, lazy })
       continue
     }
 

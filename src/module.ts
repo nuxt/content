@@ -135,11 +135,7 @@ export default defineNuxtModule<ModuleOptions>({
     })
     // Bundled so it shares the app's Vue on the server: left external (pnpm), it loads its own and can't see app components.
     nuxt.options.build.transpile.push('@comark/vue')
-    setupComponents(nuxt, {
-      document: resolve('./runtime/app/components/ContentDocument'),
-      binding: resolve('./runtime/app/components/Binding'),
-      resolveContentComponent: v3?.resolveContentComponent,
-    }, readContent)
+    setupComponents(nuxt, { document: resolve('./runtime/app/components/ContentDocument'), binding: resolve('./runtime/app/components/Binding') }, readContent)
     if (workerEntry) {
       await setupWorker(nuxt, { entry: workerEntry, names, runtime: resolve('./runtime/app/worker/index'), client: resolve('./runtime/app/worker/client') })
     }

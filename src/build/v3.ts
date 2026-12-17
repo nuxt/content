@@ -8,7 +8,7 @@ import type { ContentSurface } from '../runtime/shared/instances'
 import { resolveContentConfigCollections } from '../runtime/v3/config/evaluate'
 import type { ResolvedContentCollections } from '../runtime/v3/config/types'
 import { serverPlugins } from '../runtime/v3/server/content-plugins'
-import type { ContentComponentResolver } from './components'
+import { LAZY_COMPONENT_FILE_RE } from './components'
 import type { TypegenOptions } from './typegen'
 
 const logger = useLogger('@nuxt/content')
@@ -39,7 +39,16 @@ export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { ser
   for (const layer of [...nuxt.options._layers].reverse()) {
     const path = join(layer.config.srcDir, 'components/content')
     if (statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
-      addComponentsDir({ path, pathPrefix: false, prefix: '' }, { prepend: true })
+      addComponentsDir({
+        path,
+        pathPrefix: false,
+        prefix: '',
+        extendComponent(component) {
+          const { filePath, pascalName } = component
+          const contentName = LAZY_COMPONENT_FILE_RE.test(filePath) ? pascalName.replace(/Lazy$/, '') : pascalName
+          component.meta = { ...component.meta, contentName }
+        },
+      }, { prepend: true })
     }
   }
 
@@ -54,7 +63,6 @@ export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { ser
   addServerImports(COMPOSABLES.map(name => ({ name, from: resolve('./runtime/v3/server/composables') })))
 
   return {
-    resolveContentComponent: resolveV3ContentComponent,
     /** The server `content` of a project without a `server/content.ts`: its `content.config.ts` collections, or the `content/` directory. */
     serverEntry: project.serverEntry ? undefined : resolve(`./runtime/v3/server/entries/${configPaths.length ? 'config' : 'default'}`),
     /** The app `content`: as in v3, the browser queries its own instances. */
@@ -71,12 +79,6 @@ export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { ser
       contentMeta: `/** Collections resolved at build time from the v3 \`content.config.ts\` of every layer. */\nreadonly collections: import('@nuxt/content/v3').ResolvedContentCollections\n`,
     } satisfies TypegenOptions,
   }
-}
-
-export const resolveV3ContentComponent: ContentComponentResolver = ({ pascalName, lazy }, usedComponents) => {
-  const name = lazy ? pascalName.replace(/Lazy$/, '') : pascalName
-  if (usedComponents && !usedComponents.has(name)) return
-  return { name, lazy: true }
 }
 
 /** The v3 `content.config.ts` of every layer, lowest priority first, so a later config overrides the collections of the same name. */

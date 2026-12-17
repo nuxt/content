@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { setup, $fetch } from '@nuxt/test-utils/e2e'
+import { setup, $fetch, useTestContext } from '@nuxt/test-utils/e2e'
 
 describe('content components', async () => {
   await setup({
@@ -11,6 +13,14 @@ describe('content components', async () => {
     const html = await $fetch<string>('/examples')
     expect(html.match(/<span>Modal example<\/span>/g)).toHaveLength(2)
     expect(html).toContain('class="bundled-component"')
+  })
+
+  it('only adds components used in Markdown to the lazy component map', () => {
+    const template = readFileSync(join(useTestContext().nuxt!.options.buildDir, 'content/components.mjs'), 'utf8')
+    expect(template).toContain('"test-bundled": defineAsyncComponent(() => import(')
+    expect(template).toContain('"test-chunked": defineAsyncComponent(() => import(')
+    expect(template).not.toContain('ModalExample.vue')
+    expect(template).not.toContain('helpers.ts')
   })
 
   const findLink = (html: string, label: string) => {

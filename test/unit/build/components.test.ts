@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Component } from 'nuxt/schema'
 import { collectContentComponents, componentsTemplate } from '../../../src/build/components'
-import { resolveV3ContentComponent } from '../../../src/build/v3'
 
 const component = (pascalName: string, filePath: string, options: Partial<Component> = {}) => ({
   pascalName,
@@ -35,24 +34,24 @@ function winner(candidates: Component[], srcDirs = ['/app']) {
 }
 
 describe('componentsTemplate', () => {
-  it('keeps v3 content overrides lazy and filters them by their registered name', () => {
+  it('keeps content overrides lazy and filters them by their registered name', () => {
     const components = [
       global('ProseModalExample'),
-      component('ModalExample', '/layer/components/content/examples/modal/ModalExample.vue'),
-      component('Badge', '/app/components/content/Badge.ts'),
-      component('CardLazy', '/app/components/content/examples/Card.lazy.vue'),
-      component('Helpers', '/app/components/content/helpers.ts'),
-      component('Unused', '/app/components/content/examples/Unused.vue'),
+      component('ModalExample', '/layer/components/content/examples/modal/ModalExample.vue', { meta: { contentName: 'ModalExample' } }),
+      component('Badge', '/app/components/content/Badge.ts', { meta: { contentName: 'Badge' } }),
+      component('CardLazy', '/app/components/content/examples/Card.lazy.vue', { meta: { contentName: 'Card' } }),
+      component('Helpers', '/app/components/content/helpers.ts', { meta: { contentName: 'Helpers' } }),
+      component('Unused', '/app/components/content/examples/Unused.vue', { meta: { contentName: 'Unused' } }),
     ]
     const dirs = ['/app', '/layer']
-    const template = componentsTemplate(components, dirs, new Set(['ModalExample', 'Badge', 'Card']), resolveV3ContentComponent)
+    const template = componentsTemplate(components, dirs, new Set(['ModalExample', 'Badge', 'Card']))
     expect(template).toContain('"modal-example": defineAsyncComponent(() => import("/layer/components/content/examples/modal/ModalExample.vue"))')
     expect(template).toContain('"badge": defineAsyncComponent(() => import("/app/components/content/Badge.ts"))')
     expect(template).toContain('"card": defineAsyncComponent(() => import("/app/components/content/examples/Card.lazy.vue"))')
     expect(template).not.toContain('helpers.ts')
     expect(template).not.toContain('Unused.vue')
 
-    const dev = componentsTemplate(components, dirs, undefined, resolveV3ContentComponent)
+    const dev = componentsTemplate(components, dirs)
     expect(dev).toContain('() => import("/app/components/content/helpers.ts")')
     expect(dev).toContain('() => import("/app/components/content/examples/Unused.vue")')
   })
