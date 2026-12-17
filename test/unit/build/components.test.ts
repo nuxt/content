@@ -34,6 +34,25 @@ function winner(candidates: Component[], srcDirs = ['/app']) {
 }
 
 describe('componentsTemplate', () => {
+  it('filters flat content components in production and loads them on demand', () => {
+    const components = [
+      component('ModalExample', '/layer/components/content/examples/modal/ModalExample.vue'),
+      component('Badge', '/app/components/content/Badge.ts'),
+      component('Helpers', '/app/components/content/helpers.ts'),
+      component('Unused', '/app/components/content/examples/Unused.vue'),
+    ]
+    const dirs = ['/app', '/layer']
+    const template = componentsTemplate(components, dirs, new Set(['ModalExample', 'Badge']), true)
+    expect(template).toContain('"modal-example": defineAsyncComponent(() => import("/layer/components/content/examples/modal/ModalExample.vue"))')
+    expect(template).toContain('"badge": defineAsyncComponent(() => import("/app/components/content/Badge.ts"))')
+    expect(template).not.toContain('helpers.ts')
+    expect(template).not.toContain('Unused.vue')
+
+    const dev = componentsTemplate(components, dirs, undefined, true)
+    expect(dev).toContain('() => import("/app/components/content/helpers.ts")')
+    expect(dev).toContain('() => import("/app/components/content/examples/Unused.vue")')
+  })
+
   it('S1: picks a global `Foo` over module and project ones', () => {
     expect(winner([global('Foo'), fromModule('Foo'), project('Foo')])).toBe('global')
   })

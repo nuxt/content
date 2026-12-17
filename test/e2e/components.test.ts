@@ -7,6 +7,12 @@ describe('content components', async () => {
     rootDir: fileURLToPath(new URL('../fixtures/components', import.meta.url)),
   })
 
+  it('exports content components without path prefixes from the app and its layers', async () => {
+    const html = await $fetch<string>('/examples')
+    expect(html.match(/<span>Modal example<\/span>/g)).toHaveLength(2)
+    expect(html).toContain('class="bundled-component"')
+  })
+
   const findLink = (html: string, label: string) => {
     const match = html.match(new RegExp(`<a\\b[^>]*>${label}</a>`))
     expect(match, `link "${label}" is rendered`).toBeTruthy()

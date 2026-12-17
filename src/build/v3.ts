@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { addComponent, addImports, addServerImports, useLogger, type Resolver } from '@nuxt/kit'
+import { addComponent, addComponentsDir, addImports, addServerImports, useLogger, type Resolver } from '@nuxt/kit'
 import type { AnyComarkContent, ContentPlugin, TypegenFieldContext } from 'comark-content'
 import defu from 'defu'
 import type { Nuxt } from 'nuxt/schema'
@@ -34,6 +34,13 @@ export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { ser
   nuxt.options.vite.optimizeDeps = defu(nuxt.options.vite.optimizeDeps, {
     exclude: ['@sqlite.org/sqlite-wasm'],
   })
+
+  for (const layer of [...nuxt.options._layers].reverse()) {
+    const path = join(layer.config.srcDir, 'components/content')
+    if (statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
+      addComponentsDir({ path, pathPrefix: false, prefix: '' }, { prepend: true })
+    }
+  }
 
   addComponent({ name: 'MDC', filePath: resolve('./runtime/v3/app/components/MDC') })
   addComponent({
