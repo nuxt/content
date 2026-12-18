@@ -21,10 +21,13 @@ describe('fetchContent', () => {
   })
 
   const expectForwardedHeaders = (headers: Record<string, string | undefined>) => {
+    // Server path: undefined overrides stop h3 merging the incoming
+    // content-length/content-encoding back into the internal request.
     expect(headers['content-length']).toBeUndefined()
     expect(headers['transfer-encoding']).toBeUndefined()
     expect(headers['content-encoding']).toBeUndefined()
     expect(headers.expect).toBeUndefined()
+    expect(headers['accept-encoding']).toBeUndefined()
     expect(headers.cookie).toBe('a=b')
     expect(headers.authorization).toBe('Bearer token')
   }
@@ -49,6 +52,17 @@ describe('fetchContent', () => {
     const [, url, options] = fetch.mock.calls[0]!
     expect(url).toBe('/__nuxt_content/test/query')
     expectForwardedHeaders(options.headers)
+  })
+
+  it('does not set undefined headers when there is no incoming request', async () => {
+    const fetch = vi.fn().mockResolvedValue('')
+    await fetchDatabase(undefined, 'test', fetch)
+
+    expect(fetch).toHaveBeenCalledTimes(1)
+    const [, url, options] = fetch.mock.calls[0]!
+    expect(url).toBe('/__nuxt_content/test/sql_dump.txt')
+    expect(Object.values(options.headers)).not.toContain(undefined)
+    expect(new Headers(options.headers).get('content-encoding')).toBeNull()
   })
 
   it('does not forward body headers of the incoming request to the dump endpoint', async () => {
