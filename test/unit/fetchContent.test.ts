@@ -21,13 +21,13 @@ describe('fetchContent', () => {
   })
 
   const expectForwardedHeaders = (headers: Record<string, string | undefined>) => {
-    // Keys must be absent, not `undefined`: `new Headers()` stringifies
-    // `undefined` values into a literal `content-encoding: undefined` header.
-    expect(headers).not.toHaveProperty('content-length')
-    expect(headers).not.toHaveProperty('transfer-encoding')
-    expect(headers).not.toHaveProperty('content-encoding')
-    expect(headers).not.toHaveProperty('expect')
-    expect(headers).not.toHaveProperty('accept-encoding')
+    // Server path: undefined overrides stop h3 merging the incoming
+    // content-length/content-encoding back into the internal request.
+    expect(headers['content-length']).toBeUndefined()
+    expect(headers['transfer-encoding']).toBeUndefined()
+    expect(headers['content-encoding']).toBeUndefined()
+    expect(headers.expect).toBeUndefined()
+    expect(headers['accept-encoding']).toBeUndefined()
     expect(headers.cookie).toBe('a=b')
     expect(headers.authorization).toBe('Bearer token')
   }
