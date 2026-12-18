@@ -270,6 +270,9 @@ importers:
       vue-tsc:
         specifier: ^3.4.1
         version: 3.4.1(typescript@6.0.3)
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   examples/basic:
     dependencies:
