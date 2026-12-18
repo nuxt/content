@@ -1,6 +1,6 @@
-import { existsSync } from 'node:fs'
+import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { addComponent, addImports, addServerImports, useLogger, type Resolver } from '@nuxt/kit'
+import { addComponent, addComponentsDir, addImports, addServerImports, useLogger, type Resolver } from '@nuxt/kit'
 import type { AnyComarkContent, ContentPlugin, TypegenFieldContext } from 'comark-content'
 import defu from 'defu'
 import type { Nuxt } from 'nuxt/schema'
@@ -9,6 +9,7 @@ import { resolveContentConfigCollections } from '../runtime/v3/config/evaluate'
 import type { FieldSchema } from '../runtime/v3/config/schema'
 import type { ResolvedContentCollections } from '../runtime/v3/config/types'
 import { serverPlugins } from '../runtime/v3/server/content-plugins'
+import { LAZY_COMPONENT_FILE_RE } from './components'
 import type { TypegenOptions } from './typegen'
 
 const logger = useLogger('@nuxt/content')
@@ -35,6 +36,22 @@ export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { ser
   nuxt.options.vite.optimizeDeps = defu(nuxt.options.vite.optimizeDeps, {
     exclude: ['@sqlite.org/sqlite-wasm'],
   })
+
+  for (const layer of [...nuxt.options._layers].reverse()) {
+    const path = join(layer.config.srcDir, 'components/content')
+    if (statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
+      addComponentsDir({
+        path,
+        pathPrefix: false,
+        prefix: '',
+        extendComponent(component) {
+          const { filePath, pascalName } = component
+          const contentName = LAZY_COMPONENT_FILE_RE.test(filePath) ? pascalName.replace(/Lazy$/, '') : pascalName
+          component.meta = { ...component.meta, contentName }
+        },
+      }, { prepend: true })
+    }
+  }
 
   addComponent({ name: 'MDC', filePath: resolve('./runtime/v3/app/components/MDC') })
   addComponent({

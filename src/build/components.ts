@@ -6,7 +6,7 @@ import type { Component as NuxtComponent, Nuxt } from 'nuxt/schema'
 import type { ContentReader } from './content'
 
 const COMPONENT_FILE_RE = /\.(?:vue|ts)$/
-const LAZY_COMPONENT_FILE_RE = /\.lazy\.(?:vue|ts)$/
+export const LAZY_COMPONENT_FILE_RE = /\.lazy\.(?:vue|ts)$/
 const PROSE_RE = /^Prose(?=[A-Z])/
 /**
  * Tag name in documents -> Nuxt component name.
@@ -139,6 +139,13 @@ export function componentsTemplate(components: NuxtComponent[], srcDirs: string[
 
     const contentDir = contentDirs.find(dir => component.filePath.startsWith(dir))
     if (contentDir) {
+      const contentName = component.meta?.contentName
+      if (typeof contentName === 'string') {
+        if (usedComponents && !usedComponents.has(contentName)) continue
+        consider({ name: contentName, rank: PROSE_RE.test(contentName) ? Rank.ContentProse : Rank.Content, component, lazy: true })
+        continue
+      }
+
       const relativePath = component.filePath.slice(contentDir.length)
       const lazy = LAZY_COMPONENT_FILE_RE.test(relativePath)
       const name = toComponentName(relativePath.replace(lazy ? LAZY_COMPONENT_FILE_RE : COMPONENT_FILE_RE, ''))
