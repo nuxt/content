@@ -27,13 +27,16 @@ export type { ContentSurface }
  */
 type MarkdownOptions = NonNullable<ContentOptions['markdown']> & Pick<ParserOptions, 'registerDefaultPlugins' | 'linkify'>
 
+type SourceOptions = Omit<NuxtContentOptions, 'name' | 'sources' | 'basePath'> & { source: ContentSource }
+type Sources = Record<string, ContentSource | SourceOptions>
+
 interface NuxtContentOptions extends Omit<ContentOptions, 'source' | 'plugins' | 'markdown'> {
   /**
    * One source for a single Content instance (name defaults to `default`),
    * or a map of named sources composed through `contentHub()`.
    */
   source?: ContentSource
-  sources?: Record<string, ContentSource>
+  sources?: Sources
   plugins?: ContentOptions['plugins']
   markdown?: MarkdownOptions
   /**
@@ -143,14 +146,20 @@ function withDefaultPlugins(markdown: MarkdownOptions = {}): ContentOptions['mar
  * instances composed with `contentHub()`. Production cold starts hydrate from
  * the prerendered snapshot via `withSnapshot()`.
  */
-export function createNuxtContent(options: NuxtContentOptions & { sources: Record<string, ContentSource>, source?: undefined }): ContentHub<any>
+export function createNuxtContent(options: NuxtContentOptions & { sources: Sources, source?: undefined }): ContentHub<AnyComarkContent[]>
 export function createNuxtContent(options: NuxtContentOptions & { source: ContentSource, sources?: undefined }): AnyComarkContent
 export function createNuxtContent(options: NuxtContentOptions): ContentSurface
 export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
   if (options.sources && Object.keys(options.sources).length > 0) {
-    const instances = Object.entries(options.sources).map(([name, source]) =>
-      createInstance(name, source, options),
-    )
+    const instances = Object.entries(options.sources).map(([name, entry]) => {
+      if (!('source' in entry)) return createInstance(name, entry, options)
+      return createInstance(name, entry.source, {
+        ...options,
+        ...entry,
+        plugins: [...(options.plugins ?? []), ...(entry.plugins ?? [])],
+        markdown: { ...options.markdown, ...entry.markdown },
+      })
+    })
     return contentHub(instances, { basePath: CONTENT_BASE_PATH })
   }
 
