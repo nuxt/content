@@ -67,10 +67,12 @@ export function defineGitSource(source: CollectionSource): ResolvedCollectionSou
       const repository = source?.repository && gitUrlParse(source.repository)
       if (repository) {
         const { protocol, host, full_name, ref } = repository
+        const path = decodeURIComponent(withoutTrailingSlash(repository.pathname))
+        const suffix = path === `/${full_name}.git` ? '.git' : ''
         source = {
           ...source,
           repository: {
-            url: `${protocol}://${host}/${full_name}`,
+            url: `${protocol}://${host}/${full_name}${suffix}`,
             branch: ref || 'main',
           },
         }
