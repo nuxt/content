@@ -215,7 +215,7 @@ export const componentsManifestTemplate = (manifest: Manifest) => {
   } satisfies NuxtTemplate
 }
 
-export const manifestTemplate = (manifest: Manifest) => ({
+export const manifestTemplate = (manifest: Manifest, clientDatabaseCache = true) => ({
   filename: moduleTemplates.manifest,
   getContents: async ({ nuxt, options }: { nuxt: Nuxt, options: { manifest: Manifest } }) => {
     if (nuxt.options._prepare) {
@@ -234,6 +234,7 @@ export const manifestTemplate = (manifest: Manifest) => ({
     }, {} as Record<string, unknown>)
 
     return [
+      `export const clientDatabaseCache = ${JSON.stringify(clientDatabaseCache)}`,
       `export const checksums = ${JSON.stringify(manifest.checksum, null, 2)}`,
       `export const checksumsStructure = ${JSON.stringify(manifest.checksumStructure, null, 2)}`,
       '',

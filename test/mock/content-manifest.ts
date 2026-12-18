@@ -1,3 +1,5 @@
+export const clientDatabaseCache = true
+
 export const tables = {
   test: '_content_test',
   info: '_content_info',
