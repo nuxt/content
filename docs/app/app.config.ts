@@ -10,6 +10,11 @@ export default defineAppConfig({
       secondary: 'sky',
       neutral: 'slate',
     },
+    header: {
+      slots: {
+        left: 'min-w-0 [&>a]:min-w-0 [&_svg]:max-w-full',
+      },
+    },
     pageSection: {
       slots: {
         title: 'font-semibold lg:text-4xl',
