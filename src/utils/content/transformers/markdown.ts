@@ -8,11 +8,13 @@ import { fromHast } from 'minimark/hast'
 import type { MarkdownOptions, MarkdownPlugin } from '../../../types/content'
 import { defineTransformer } from './utils'
 import { generatePath } from './path-meta'
+import { resolvePublicAssetLink } from '../public-assets'
+import type { PublicAssetLinks } from '../public-assets'
 
 export default defineTransformer({
   name: 'markdown',
   extensions: ['.md'],
-  parse: async (file, options: Partial<MarkdownOptions> = {}) => {
+  parse: async (file, options: Partial<MarkdownOptions> & { publicAssetLinks?: PublicAssetLinks } = {}) => {
     const config = { ...options } as MarkdownOptions
     config.rehypePlugins = await importPlugins(config.rehypePlugins)
     config.remarkPlugins = await importPlugins(config.remarkPlugins)
@@ -34,7 +36,7 @@ export default defineTransformer({
       remark: { plugins: config.remarkPlugins },
       rehype: {
         plugins: config.rehypePlugins,
-        options: { handlers: { link } },
+        options: { handlers: { link: (state, node) => link(state, node, options.publicAssetLinks) } },
       },
     }, {
       fileOptions: file,
@@ -82,10 +84,18 @@ async function importPlugins(plugins: Record<string, false | MarkdownPlugin> = {
   return resolvedPlugins
 }
 
-function link(state: State, node: Link & { attributes?: Properties }) {
+function link(state: State, node: Link & { attributes?: Properties }, publicAssetLinks?: PublicAssetLinks) {
   const properties: Properties = {
     ...((node.attributes || {})),
     href: normalizeUri(normaliseLink(node.url)),
+  }
+
+  if (properties.external === undefined && publicAssetLinks) {
+    const publicHref = resolvePublicAssetLink(node.url, publicAssetLinks)
+    if (publicHref) {
+      properties.href = normalizeUri(publicHref)
+      properties.external = true
+    }
   }
 
   if (node.title !== null && node.title !== undefined) {
