@@ -140,7 +140,7 @@ function withDefaultPlugins(markdown: MarkdownOptions = {}): ContentOptions['mar
  * Create the Nuxt Content of the server, backed by comark-content.
  *
  * Pass a single `source` for one instance, or `sources` for several named
- * instances composed with `contentHub()`. Production cold starts hydrate from
+ * instances composed with `createNuxtContentHub()`. Production cold starts hydrate from
  * the prerendered snapshot via `withSnapshot()`.
  */
 export function createNuxtContent(options: NuxtContentOptions & { sources: Record<string, ContentSource>, source?: undefined }): ContentHub<any>
@@ -151,7 +151,7 @@ export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
     const instances = Object.entries(options.sources).map(([name, source]) =>
       createInstance(name, source, options),
     )
-    return contentHub(instances, { basePath: CONTENT_BASE_PATH })
+    return createNuxtContentHub(instances)
   }
 
   if (!options.source) {
@@ -159,4 +159,9 @@ export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
   }
 
   return createInstance(options.name ?? 'default', options.source, options)
+}
+
+/** Serve named instances together at Nuxt Content's API path. */
+export function createNuxtContentHub<const T extends readonly AnyComarkContent[]>(instances: T): ContentHub<T> {
+  return contentHub(instances, { basePath: CONTENT_BASE_PATH })
 }

@@ -1,6 +1,7 @@
 import { createNuxtContent as createContent } from '../../server/content'
 import { serverPlugins } from './content-plugins'
 
+export { createNuxtContentHub } from '../../server/content'
 export type { ContentSurface } from '../../shared/instances'
 
 /**
