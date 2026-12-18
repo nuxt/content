@@ -1,6 +1,7 @@
+import { DatabaseSync } from 'node:sqlite'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { z } from 'zod'
-import { generateCollectionInsert, defineCollection, resolveCollection, getTableName, SLICE_SIZE, MAX_SQL_QUERY_SIZE, utf8ByteLength } from '../../src/utils/collection'
+import { generateCollectionInsert, generateCollectionTableDefinition, defineCollection, resolveCollection, getTableName, SLICE_SIZE, MAX_SQL_QUERY_SIZE, utf8ByteLength } from '../../src/utils/collection'
 import { initiateValidatorsContext } from '../../src/utils/dependencies'
 
 describe('generateCollectionInsert', () => {
@@ -117,7 +118,7 @@ describe('generateCollectionInsert', () => {
       expect(sql[index]).toBe([
         `UPDATE ${getTableName('content')}`,
         ' SET',
-        ` content = CONCAT(content, '${querySlices[index]}')`,
+        ` "content" = CONCAT("content", '${querySlices[index]}')`,
         `, "__hash__" = '${nextHash}'`,
         ' WHERE id = \'foo.md\'',
         ` AND "__hash__" = '${hash}-${sliceIndexes[index - 1]}';`,
@@ -164,10 +165,39 @@ describe('generateCollectionInsert', () => {
     const insertMatch = sql[0]!.match(/'(心+)'/)
     let reconstructed = insertMatch![1]!
     for (let i = 1; i < sql.length; i++) {
-      const updateMatch = sql[i]!.match(/CONCAT\(content, '(心+)'\)/)
+      const updateMatch = sql[i]!.match(/CONCAT\("content", '(心+)'\)/)
       reconstructed += updateMatch![1]!
     }
     expect(reconstructed).toBe(content)
+  })
+
+  test.each([
+    { name: 'combined overflow', content: '한'.repeat(21000), order: '글'.repeat(18000) },
+    { name: 'two oversized fields', content: '한'.repeat(36000), order: '글'.repeat(36000) },
+    { name: 'escaped quotes', content: '\''.repeat(SLICE_SIZE), order: '😀'.repeat(20000) },
+  ])('Split multi-column rows with $name', ({ content, order }) => {
+    const collection = resolveCollection('content', defineCollection({
+      type: 'data',
+      source: '**',
+      schema: z.object({
+        content: z.string(),
+        order: z.string(),
+      }),
+    }))!
+    const { queries, hash } = generateCollectionInsert(collection, { id: 'post.md', content, order })
+
+    const db = new DatabaseSync(':memory:')
+    try {
+      db.exec(generateCollectionTableDefinition(collection))
+      for (const query of queries) {
+        expect(utf8ByteLength(query)).toBeLessThan(MAX_SQL_QUERY_SIZE)
+        db.exec(query)
+      }
+      expect(db.prepare(`SELECT * FROM ${collection.tableName}`).get()).toMatchObject({ content, order, __hash__: hash })
+    }
+    finally {
+      db.close()
+    }
   })
 
   test('Succeed when SLICE_SIZE byte boundary falls on an emoji', () => {
@@ -212,7 +242,7 @@ describe('generateCollectionInsert', () => {
     expect(insertMatch).not.toBeNull()
     let reconstructed = insertMatch![1]!
     for (let i = 1; i < sql.length; i++) {
-      const updateMatch = sql[i]!.match(/CONCAT\(content, '((?:😀)+)'\)/)
+      const updateMatch = sql[i]!.match(/CONCAT\("content", '((?:😀)+)'\)/)
       expect(updateMatch).not.toBeNull()
       reconstructed += updateMatch![1]!
     }
