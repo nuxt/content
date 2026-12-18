@@ -44,14 +44,18 @@ async function fetchContent<T>(
   fetch: ContentFetch,
 ): Promise<T> {
   const headers = event ? getRequestHeaders(event) : {}
-  // Delete (not `undefined`): `new Headers()` stringifies `undefined` values, which would
-  // send a literal `content-encoding: undefined` header on the internal request.
-  delete headers['accept-encoding'] // prevent unsupported encoding issue (https://github.com/nuxt/content/pull/3701)
-  // The internal request has its own body, so never inherit the incoming request's body framing headers
-  for (const name of ['content-length', 'transfer-encoding', 'content-encoding', 'expect']) {
-    delete headers[name]
+  if (event) {
+    // `undefined` overrides are intentional on the server path: h3's
+    // fetchWithEvent merges the incoming request headers beneath these, so
+    // deleting the keys would let content-length/content-encoding return.
+    // Without an event the headers object stays empty, so no literal
+    // `content-encoding: undefined` header is sent client-side.
+    headers['accept-encoding'] = undefined // prevent unsupported encoding issue (https://github.com/nuxt/content/pull/3701)
+    // The internal request has its own body, so never inherit the incoming request's body framing headers
+    for (const name of ['content-length', 'transfer-encoding', 'content-encoding', 'expect']) {
+      headers[name] = undefined
+    }
   }
-
   const url = `/__nuxt_content/${collection}/${path}`
   return fetch<T>(event, url, {
     ...options,
