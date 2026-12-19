@@ -111,6 +111,53 @@ describe('generateNavigationTree', () => {
     ])
   })
 
+  it.each(['indexer', 'indexer.draft'])('keeps %s as a root-level leaf', async (stem) => {
+    const page = { title: 'Indexer', path: '/indexer', stem }
+    const tree = await generateNavigationTree(queryInOrder([page]))
+
+    expect(tree).toEqual([page])
+  })
+
+  it.each([
+    ['docs/z-index', '/docs/z-index'],
+    ['docs/1.z-index', '/docs/z-index'],
+    ['docs/reindexing', '/docs/reindexing'],
+    ['docs/index-guide', '/docs/index-guide'],
+    ['docs/_index', '/docs/_index'],
+    ['docs/1.2.index', '/docs/2.index'],
+  ])('keeps %s as a leaf under its directory', async (stem, path) => {
+    const page = { title: 'Page', path, stem }
+    const tree = await generateNavigationTree(queryInOrder([page]))
+
+    expect(tree[0]?.children).toEqual([page])
+  })
+
+  it('keeps a z-index page when the directory of the same name is hidden', async () => {
+    const page = { title: 'Z Index', path: '/z-index', stem: 'z-index' }
+    const tree = await generateNavigationTree(queryInOrder([
+      { path: '/z-index/.navigation', stem: 'z-index/.navigation', navigation: false },
+      page,
+    ]))
+
+    expect(tree).toEqual([page])
+  })
+
+  it.each(['index', '0.index', '01.index', '1.index'])('applies root navigation to %s', async (stem) => {
+    const tree = await generateNavigationTree(queryInOrder([
+      { title: 'Start', path: '/.navigation', stem: '.navigation' },
+      { title: 'Home', path: '/', stem },
+    ]))
+
+    expect(tree).toEqual([{ title: 'Start', path: '/', stem }])
+  })
+
+  it.each(['guide/0.index', 'guide/01.index', 'guide/index.draft', 'guide/3.index.draft'])('treats %s as a directory index', async (stem) => {
+    const page = { title: 'Guide', path: '/guide', stem }
+    const tree = await generateNavigationTree(queryInOrder([page]))
+
+    expect(tree).toEqual([{ ...page, children: [page] }])
+  })
+
   it('should generate a basic navigation tree', async () => {
     const items = [
       {

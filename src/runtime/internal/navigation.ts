@@ -75,7 +75,7 @@ export async function generateNavigationTree<T extends PageCollectionItemBase>(q
       const idParts = content.stem.split('/')
 
       // Check if node is `*:index.md`
-      const isIndex = !!idParts[idParts.length - 1]?.match(/([1-9]\d*\.)?index/g)
+      const isIndex = /^(?:\d+\.)?index(?:\.draft)?$/.test(idParts[idParts.length - 1] || '')
 
       const getNavItem = (content: PageCollectionItemBase) => ({
         title: content.title,
