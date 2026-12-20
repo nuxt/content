@@ -202,8 +202,10 @@ export function generateCollectionInsert(collection: ResolvedCollection, data: P
 
   // A row may exceed the limit even when no individual field does. Defer
   // enough of the largest string literals to bring the entire INSERT under it.
+  // A temporary prefix could collide with an existing unique value.
+  const uniqueFields = new Set(collection.indexes?.flatMap(index => index.unique ? index.columns : []))
   const columns = values.flatMap((value, index) => {
-    if (fields[index] === 'id' || typeof value !== 'string' || !value.startsWith('\'') || value.length <= 2) return []
+    if (fields[index] === 'id' || uniqueFields.has(fields[index]!) || typeof value !== 'string' || !value.startsWith('\'') || value.length <= 2) return []
     const text = value.slice(1, -1)
     return [{ index, text, bytes: utf8ByteLength(text) }]
   }).sort((a, b) => b.bytes - a.bytes)

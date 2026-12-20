@@ -1,4 +1,3 @@
-import { DatabaseSync } from 'node:sqlite'
 import { beforeAll, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import { generateCollectionInsert, generateCollectionTableDefinition, defineCollection, resolveCollection, getTableName, SLICE_SIZE, MAX_SQL_QUERY_SIZE, utf8ByteLength } from '../../src/utils/collection'
@@ -171,11 +170,25 @@ describe('generateCollectionInsert', () => {
     expect(reconstructed).toBe(content)
   })
 
+  test('Never truncate a unique field when splitting a row', () => {
+    const collection = resolveCollection('content', defineCollection({
+      type: 'data',
+      source: '**',
+      schema: z.object({ content: z.string(), payload: z.string() }),
+      indexes: [{ columns: ['content'], unique: true }],
+    }))!
+    const content = 'x'.repeat(60001)
+    const { queries } = generateCollectionInsert(collection, { id: 'post.md', content, payload: 'y'.repeat(60000) })
+    expect(queries[0]).toContain(content)
+    expect(queries[1]).toContain('CONCAT("payload"')
+  })
+
   test.each([
     { name: 'combined overflow', content: '한'.repeat(21000), order: '글'.repeat(18000) },
     { name: 'two oversized fields', content: '한'.repeat(36000), order: '글'.repeat(36000) },
     { name: 'escaped quotes', content: '\''.repeat(SLICE_SIZE), order: '😀'.repeat(20000) },
-  ])('Split multi-column rows with $name', ({ content, order }) => {
+  ])('Split multi-column rows with $name', async ({ content, order }) => {
+    const { DatabaseSync } = await import('node:sqlite')
     const collection = resolveCollection('content', defineCollection({
       type: 'data',
       source: '**',
