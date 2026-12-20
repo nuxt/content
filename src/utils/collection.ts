@@ -142,6 +142,10 @@ export function charIndexAtByteOffset(str: string, targetBytes: number): number 
   return read
 }
 
+function isIndexColumn(collection: ResolvedCollection, column: string) {
+  return column === 'id' || !!collection.fields[column]
+}
+
 // Convert collection data to SQL insert statement
 export function generateCollectionInsert(collection: ResolvedCollection, data: ParsedContentFile): { queries: string[], hash: string } {
   const fields: string[] = []
@@ -203,7 +207,9 @@ export function generateCollectionInsert(collection: ResolvedCollection, data: P
   // A row may exceed the limit even when no individual field does. Defer
   // enough of the largest string literals to bring the entire INSERT under it.
   // A temporary prefix could collide with an existing unique value.
-  const uniqueFields = new Set(collection.indexes?.flatMap(index => index.unique ? index.columns : []))
+  const uniqueFields = new Set(collection.indexes?.flatMap(index =>
+    index.unique && index.columns.every(column => isIndexColumn(collection, column)) ? index.columns : [],
+  ))
   const columns = values.flatMap((value, index) => {
     if (fields[index] === 'id' || uniqueFields.has(fields[index]!) || typeof value !== 'string' || !value.startsWith('\'') || value.length <= 2) return []
     const text = value.slice(1, -1)
@@ -289,9 +295,7 @@ export function generateCollectionIndexStatements(collection: ResolvedCollection
 
   for (const index of collection.indexes) {
     // Validate columns exist in schema
-    const invalidColumns = index.columns.filter(
-      column => !collection.fields[column] && column !== 'id',
-    )
+    const invalidColumns = index.columns.filter(column => !isIndexColumn(collection, column))
 
     if (invalidColumns.length > 0) {
       logger.warn(

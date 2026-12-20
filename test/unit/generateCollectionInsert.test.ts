@@ -170,12 +170,15 @@ describe('generateCollectionInsert', () => {
     expect(reconstructed).toBe(content)
   })
 
-  test('Never truncate a unique field when splitting a row', () => {
+  test('Protect only fields from valid unique indexes when splitting a row', () => {
     const collection = resolveCollection('content', defineCollection({
       type: 'data',
       source: '**',
       schema: z.object({ content: z.string(), payload: z.string() }),
-      indexes: [{ columns: ['content'], unique: true }],
+      indexes: [
+        { columns: ['content'], unique: true },
+        { columns: ['payload', 'missing'], unique: true },
+      ],
     }))!
     const content = 'x'.repeat(60001)
     const { queries } = generateCollectionInsert(collection, { id: 'post.md', content, payload: 'y'.repeat(60000) })
