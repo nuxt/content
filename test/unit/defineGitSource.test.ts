@@ -16,6 +16,8 @@ describe('defineGitSource', () => {
   it.each([
     ['https://git.example.com/repo.git', 'https://git.example.com/repo.git', 'main'],
     ['https://git.example.com/org/repo', 'https://git.example.com/org/repo', 'main'],
+    ['https://host/scm/org/repo.git', 'https://host/scm/org/repo.git', 'main'],
+    ['https://host/scm/org/repo', 'https://host/scm/org/repo', 'main'],
     ['https://github.com/nuxt/cli/tree/dev/example.git', 'https://github.com/nuxt/cli', 'dev'],
   ])('preserves the repository suffix in %s', async (url, expected, branch) => {
     const cwd = await resolveCwd(url)

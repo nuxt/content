@@ -68,11 +68,14 @@ export function defineGitSource(source: CollectionSource): ResolvedCollectionSou
       if (repository) {
         const { protocol, host, full_name, ref } = repository
         const path = decodeURIComponent(withoutTrailingSlash(repository.pathname))
-        const suffix = path === `/${full_name}.git` ? '.git' : ''
+        // Bitbucket Server omits the /scm prefix from full_name.
+        const clonePath = [`/${full_name}.git`, `/scm/${full_name}`, `/scm/${full_name}.git`].includes(path)
+          ? path
+          : `/${full_name}`
         source = {
           ...source,
           repository: {
-            url: `${protocol}://${host}/${full_name}${suffix}`,
+            url: `${protocol}://${host}${clonePath}`,
             branch: ref || 'main',
           },
         }
