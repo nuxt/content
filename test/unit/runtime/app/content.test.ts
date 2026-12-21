@@ -1,11 +1,35 @@
-import { expect, it, vi } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { createNuxtContent } from '../../../../src/runtime/app/content'
 
-const $fetch = vi.hoisted(() => vi.fn())
-vi.mock('#imports', () => ({ $fetch }))
+const { $fetch, tryUseNuxtApp, useRequestFetch } = vi.hoisted(() => ({
+  $fetch: vi.fn(),
+  tryUseNuxtApp: vi.fn(),
+  useRequestFetch: vi.fn(),
+}))
+vi.mock('#imports', () => ({ $fetch, tryUseNuxtApp, useRequestFetch }))
 
-it('reads from a custom endpoint instead of the browser snapshot', async () => {
-  const content = createNuxtContent({ basePath: '/preview/42' })
+afterEach(() => vi.resetAllMocks())
+
+it.each([
+  ['/', '/get/guide'],
+  ['/preview/42', '/preview/42/get/guide'],
+])('reads from %s instead of the browser snapshot', async (basePath, url) => {
+  const content = createNuxtContent({ basePath })
   await content.get('/guide')
-  expect($fetch).toHaveBeenCalledWith('/preview/42/get/guide', expect.anything())
+  expect($fetch).toHaveBeenCalledWith(url, expect.anything())
+})
+
+it('uses the current SSR request on each read', async () => {
+  const preview = createNuxtContent({ basePath: '/preview/42' })
+  tryUseNuxtApp.mockReturnValue({ ssrContext: {} })
+  for (const session of ['alice', 'bob']) {
+    useRequestFetch.mockReturnValue(vi.fn().mockResolvedValue(session))
+    expect(await preview.get('/guide')).toBe(session)
+  }
+})
+
+it.each(['https://example.org', '//example.org'])('does not forward SSR headers to %s', async (basePath) => {
+  tryUseNuxtApp.mockReturnValue({ ssrContext: {} })
+  await createNuxtContent({ basePath }).get('/guide')
+  expect($fetch).toHaveBeenCalledWith(`${basePath}/get/guide`, expect.anything())
 })

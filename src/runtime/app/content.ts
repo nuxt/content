@@ -4,7 +4,7 @@ import { createContentClient } from 'comark-content/client'
 import snapshot from 'comark-content/sources/snapshot'
 import type { ContentPlugin } from 'comark-content'
 // Imported explicitly: Nuxt doesn't auto-import into `node_modules`.
-import { $fetch } from '#imports'
+import { $fetch, tryUseNuxtApp, useRequestFetch } from '#imports'
 import { CONTENT_BASE_PATH } from '../shared/constants'
 
 export interface NuxtAppContentOptions {
@@ -19,8 +19,21 @@ export interface NuxtAppContentOptions {
  * By default, the browser reads from prerendered snapshots.
  */
 export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentClient {
-  if (import.meta.server || options.basePath !== undefined) {
-    return createContentClient({ basePath: options.basePath ?? CONTENT_BASE_PATH, fetch: $fetch })
+  const { basePath } = options
+  if (basePath !== undefined) {
+    return createContentClient({
+      basePath,
+      fetch(url, init) {
+        // The client drops the leading slash when joining a root endpoint.
+        if (basePath === '/' && !url.startsWith('/')) url = `/${url}`
+        // A module-level client can serve multiple SSR requests.
+        const fetch = /^\/(?![/\\\s])/.test(url) && tryUseNuxtApp()?.ssrContext ? useRequestFetch() : $fetch
+        return fetch(url, init)
+      },
+    })
+  }
+  if (import.meta.server) {
+    return createContentClient({ basePath: CONTENT_BASE_PATH, fetch: $fetch })
   }
   // The module inlines the instance names at build time: this call can't `await` the manifest that lists them.
   return createContentFromSnapshot(import.meta.content.sources, options.plugins)
