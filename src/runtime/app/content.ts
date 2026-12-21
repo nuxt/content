@@ -8,17 +8,19 @@ import { $fetch } from '#imports'
 import { CONTENT_BASE_PATH } from '../shared/constants'
 
 export interface NuxtAppContentOptions {
+  /** Read from this endpoint on both server and client, bypassing browser snapshots and their plugins. */
+  basePath?: string
   /** Plugins of the browser instance, created from the prerendered snapshot. Every instance of a hub gets them. */
   plugins?: ContentPlugin<any>[]
 }
 
 /**
  * Create the `content` the app reads, in `app/content.ts`, for `compatibilityVersion: 4`.
- * In the browser it reads its own instances, hydrated from the prerendered snapshots, instead of reading through the server.
+ * By default, the browser reads from prerendered snapshots.
  */
 export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentClient {
-  if (import.meta.server) {
-    return createContentClient({ basePath: CONTENT_BASE_PATH, fetch: $fetch })
+  if (import.meta.server || options.basePath !== undefined) {
+    return createContentClient({ basePath: options.basePath ?? CONTENT_BASE_PATH, fetch: $fetch })
   }
   // The module inlines the instance names at build time: this call can't `await` the manifest that lists them.
   return createContentFromSnapshot(import.meta.content.sources, options.plugins)
