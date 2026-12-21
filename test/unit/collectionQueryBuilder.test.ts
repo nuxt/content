@@ -47,6 +47,72 @@ describe('collectionQueryBuilder', () => {
     )
   })
 
+  describe.each(['andWhere', 'orWhere'] as const)('empty %s groups', (method) => {
+    it.each([
+      ['all', 'SELECT * FROM _articles ORDER BY stem ASC'],
+      ['first', 'SELECT * FROM _articles ORDER BY stem ASC LIMIT 1'],
+      ['count', 'SELECT COUNT(*) as count FROM _articles ORDER BY stem ASC'],
+    ] as const)('omits WHERE for %s()', async (action, sql) => {
+      const query = collectionQueryBuilder(mockCollection, mockFetch)
+      await query[method](group => group)[action]()
+
+      expect(mockFetch).toHaveBeenCalledWith('articles', sql)
+    })
+
+    it('ignores empty groups before, between and after conditions', async () => {
+      const query = collectionQueryBuilder(mockCollection, mockFetch)
+      query[method](group => group)
+      query.where('title', '=', 'Test Article')
+      query[method](group => group)
+      query.where('published', '=', true)
+      await query[method](group => group).all()
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'articles',
+        'SELECT * FROM _articles WHERE ("title" = \'Test Article\') AND ("published" = \'1\') ORDER BY stem ASC',
+      )
+    })
+  })
+
+  it.each([
+    ['andWhere', 'orWhere', 'AND'],
+    ['orWhere', 'andWhere', 'OR'],
+  ] as const)('preserves %s conditions around empty %s groups', async (outer, inner, operator) => {
+    const query = collectionQueryBuilder(mockCollection, mockFetch)
+    await query[outer]((group) => {
+      group[inner](subgroup => subgroup)
+      group.where('published', '=', true)
+      group[inner](subgroup => subgroup)
+      group.where('category', '=', 'tech')
+      return group[inner](subgroup => subgroup)
+    }).all()
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      'articles',
+      `SELECT * FROM _articles WHERE ("published" = '1' ${operator} "category" = 'tech') ORDER BY stem ASC`,
+    )
+  })
+
+  it('omits groups containing only nested empty groups', async () => {
+    const query = collectionQueryBuilder(mockCollection, mockFetch)
+    await query.andWhere(group => group.orWhere(inner => inner.andWhere(deep => deep))).all()
+
+    expect(mockFetch).toHaveBeenCalledWith('articles', 'SELECT * FROM _articles ORDER BY stem ASC')
+  })
+
+  it('ignores an orWhere group when no filters are selected', async () => {
+    const categories: string[] = []
+    const query = collectionQueryBuilder(mockCollection, mockFetch)
+    await query.where('published', '=', true).orWhere((group) => {
+      for (const category of categories) {
+        group.where('category', '=', category)
+      }
+      return group
+    }).all()
+
+    expect(mockFetch).toHaveBeenCalledWith('articles', 'SELECT * FROM _articles WHERE ("published" = \'1\') ORDER BY stem ASC')
+  })
+
   it('builds query with IN operator', async () => {
     const query = collectionQueryBuilder(mockCollection, mockFetch)
     await query

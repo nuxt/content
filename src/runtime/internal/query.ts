@@ -56,12 +56,18 @@ export const collectionQueryGroup = <T extends keyof Collections>(collection: T)
     },
     andWhere(groupFactory: QueryGroupFunction<Collections[T]>) {
       const group = groupFactory(collectionQueryGroup(collection))
-      conditions.push(buildGroup(group, 'AND'))
+      const condition = buildGroup(group, 'AND')
+      if (condition) {
+        conditions.push(condition)
+      }
       return query
     },
     orWhere(groupFactory: QueryGroupFunction<Collections[T]>) {
       const group = groupFactory(collectionQueryGroup(collection))
-      conditions.push(buildGroup(group, 'OR'))
+      const condition = buildGroup(group, 'OR')
+      if (condition) {
+        conditions.push(condition)
+      }
       return query
     },
   }
@@ -88,12 +94,18 @@ export const collectionQueryBuilder = <T extends keyof Collections>(collection: 
     __params: params,
     andWhere(groupFactory: QueryGroupFunction<Collections[T]>) {
       const group = groupFactory(collectionQueryGroup(collection))
-      params.conditions.push(buildGroup(group, 'AND'))
+      const condition = buildGroup(group, 'AND')
+      if (condition) {
+        params.conditions.push(condition)
+      }
       return query
     },
     orWhere(groupFactory: QueryGroupFunction<Collections[T]>) {
       const group = groupFactory(collectionQueryGroup(collection))
-      params.conditions.push(buildGroup(group, 'OR'))
+      const condition = buildGroup(group, 'OR')
+      if (condition) {
+        params.conditions.push(condition)
+      }
       return query
     },
     path(path: string) {
