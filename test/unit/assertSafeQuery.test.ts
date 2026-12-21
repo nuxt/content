@@ -202,6 +202,54 @@ describe('decompressSQLDump', () => {
     expect(() => assertSafeQuery(mockFetch.mock.lastCall![1], mockCollection)).not.toThrow()
   })
 
+  it.each([
+    ['andWhere', 'orWhere'],
+    ['orWhere', 'andWhere'],
+  ] as const)('accepts queries with empty %s groups and nested empty %s groups', async (outer, inner) => {
+    const query = collectionQueryBuilder(mockCollection, mockFetch)
+    query[outer](group => group)
+    await query.all()
+    await query.first()
+    await query.count()
+
+    query.where('title', '=', 'Test Article')
+    query[outer](group => group)
+    query.where('published', '=', true)
+    await query[outer](group => group).all()
+
+    const nested = collectionQueryBuilder(mockCollection, mockFetch)
+    await nested[outer]((group) => {
+      group[inner](subgroup => subgroup)
+      group.where('published', '=', true)
+      group[inner](subgroup => subgroup)
+      group.where('category', '=', 'tech')
+      return group[inner](subgroup => subgroup)
+    }).all()
+
+    for (const [, sql] of mockFetch.mock.calls) {
+      expect(() => assertSafeQuery(sql, mockCollection)).not.toThrow()
+    }
+  })
+
+  it('accepts queries with deeply nested empty groups or no selected filters', async () => {
+    await collectionQueryBuilder(mockCollection, mockFetch)
+      .andWhere(group => group.orWhere(inner => inner.andWhere(deep => deep)))
+      .all()
+    expect(() => assertSafeQuery(mockFetch.mock.lastCall![1], mockCollection)).not.toThrow()
+
+    const categories: string[] = []
+    await collectionQueryBuilder(mockCollection, mockFetch)
+      .where('published', '=', true)
+      .orWhere((group) => {
+        for (const category of categories) {
+          group.where('category', '=', category)
+        }
+        return group
+      })
+      .all()
+    expect(() => assertSafeQuery(mockFetch.mock.lastCall![1], mockCollection)).not.toThrow()
+  })
+
   it('rejects oversized queries before parsing', () => {
     const sql = `SELECT * FROM _content_test ORDER BY id DESC${' '.repeat(MAX_SQL_QUERY_LENGTH)}`
     expect(() => assertSafeQuery(sql, 'test')).toThrow(/maximum allowed length/)
