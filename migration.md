@@ -69,14 +69,18 @@ export const content = createNuxtContent({
   source: fs('content', { cwd: import.meta.rootDir }),
   plugins: [media()],
 })
+```
 
-// or several named sources → contentHub under the hood
-export const content = createNuxtContent({
-  sources: {
-    docs: fs('content/docs', { cwd: import.meta.rootDir, prefix: '/docs' }),
-    blog: fs('content/blog', { cwd: import.meta.rootDir, prefix: '/blog' }),
-  },
-})
+For several sources in v4, replace the v3 `sources` option with a hub:
+
+```ts
+import { createNuxtContent, createNuxtContentHub } from '@nuxt/content/server'
+import fs from 'comark-content/sources/fs'
+
+export const content = createNuxtContentHub([
+  createNuxtContent({ name: 'docs', source: fs('content/docs', { cwd: import.meta.rootDir, prefix: '/docs' }) }),
+  createNuxtContent({ name: 'blog', source: fs('content/blog', { cwd: import.meta.rootDir, prefix: '/blog' }) }),
+])
 ```
 
 ### SQLite connector

@@ -17,9 +17,8 @@ import attributes from 'comark/plugins/attributes'
 import security from 'comark/plugins/security'
 import { highlight } from '#content/highlight'
 import { CONTENT_BASE_PATH } from '../shared/constants'
-import type { ContentSurface } from '../shared/instances'
 
-export type { ContentSurface }
+export type { ContentSurface } from '../shared/instances'
 
 /**
  * comark-content's `markdown` options, plus the Comark `ParserOptions` it accepted before 0.8:
@@ -27,20 +26,11 @@ export type { ContentSurface }
  */
 type MarkdownOptions = NonNullable<ContentOptions['markdown']> & Pick<ParserOptions, 'registerDefaultPlugins' | 'linkify'>
 
-interface NuxtContentOptions extends Omit<ContentOptions, 'source' | 'plugins' | 'markdown'> {
-  /**
-   * One source for a single Content instance (name defaults to `default`),
-   * or a map of named sources composed through `contentHub()`.
-   */
-  source?: ContentSource
-  sources?: Record<string, ContentSource>
-  plugins?: ContentOptions['plugins']
-  markdown?: MarkdownOptions
-  /**
-   * Optional per-instance name when using a single `source`.
-   * @default 'default'
-   */
+interface NuxtContentOptions extends Omit<ContentOptions, 'markdown'> {
+  /** @default 'default' */
   name?: string
+  source: ContentSource
+  markdown?: MarkdownOptions
 }
 
 function snapshotLoaders(name: string) {
@@ -84,19 +74,6 @@ function wrapSource(source: ContentSource, name: string): ContentSource {
 // `template` stays allowed: Comark uses it for component slots.
 const UNSAFE_TAGS = ['script', 'style', 'iframe', 'frame', 'frameset', 'object', 'embed', 'base', 'meta']
 
-function createInstance(name: string, source: ContentSource, options: NuxtContentOptions) {
-  const { sources: _sources, source: _source, name: _name, ...rest } = options
-
-  return comarkContent(name, {
-    ...rest,
-    // The build reads its sources fresh into memory, without touching cached data.
-    cache: import.meta.prerender ? undefined : rest.cache,
-    markdown: withDefaultPlugins(rest.markdown),
-    basePath: CONTENT_BASE_PATH,
-    source: wrapSource(source, name),
-  })
-}
-
 /**
  * Add the Markdown syntax comark-content's markdown plugin installed before 0.8 (`linkify`,
  * `html`, `alert`, `task-list`, `components` and `attributes`) ahead of the user's plugins,
@@ -136,29 +113,20 @@ function withDefaultPlugins(markdown: MarkdownOptions = {}): ContentOptions['mar
   return { ...rest, plugins: [...syntax, ...userPlugins, ...defaults, ...sanitize] }
 }
 
-/**
- * Create the Nuxt Content of the server, backed by comark-content.
- *
- * Pass a single `source` for one instance, or `sources` for several named
- * instances composed with `createNuxtContentHub()`. Production cold starts hydrate from
- * the prerendered snapshot via `withSnapshot()`.
- */
-export function createNuxtContent(options: NuxtContentOptions & { sources: Record<string, ContentSource>, source?: undefined }): ContentHub<any>
-export function createNuxtContent(options: NuxtContentOptions & { source: ContentSource, sources?: undefined }): AnyComarkContent
-export function createNuxtContent(options: NuxtContentOptions): ContentSurface
-export function createNuxtContent(options: NuxtContentOptions): ContentSurface {
-  if (options.sources && Object.keys(options.sources).length > 0) {
-    const instances = Object.entries(options.sources).map(([name, source]) =>
-      createInstance(name, source, options),
-    )
-    return createNuxtContentHub(instances)
+/** Create one server instance that hydrates from its prerendered snapshot on cold starts. */
+export function createNuxtContent({ name = 'default', source, ...options }: NuxtContentOptions): AnyComarkContent {
+  if (!source) {
+    throw new Error('createNuxtContent: pass `source`. Use `createNuxtContentHub()` for several instances.')
   }
 
-  if (!options.source) {
-    throw new Error('createNuxtContent: pass `source` or `sources`.')
-  }
-
-  return createInstance(options.name ?? 'default', options.source, options)
+  return comarkContent(name, {
+    ...options,
+    // The build reads its sources fresh into memory, without touching cached data.
+    cache: import.meta.prerender ? undefined : options.cache,
+    markdown: withDefaultPlugins(options.markdown),
+    basePath: CONTENT_BASE_PATH,
+    source: wrapSource(source, name),
+  })
 }
 
 /** Serve named instances together at Nuxt Content's API path. */
