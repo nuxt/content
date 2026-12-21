@@ -6,7 +6,7 @@ Nuxt Content 4 is built on [comark-content](https://content.comark.dev). Several
 
 | Old | New |
 | --- | --- |
-| `createCMS` | `comarkContent` |
+| `createCMS` | `createContent` |
 | `createCMSClient` | `createContentClient` |
 | `createNuxtContentCMS` | `createNuxtContent` |
 | `ComarkCMS` | `ComarkContent` |
@@ -15,7 +15,7 @@ Nuxt Content 4 is built on [comark-content](https://content.comark.dev). Several
 | `CMSFile` / `CMSListFile` | `ContentFile` / `ContentListFile` |
 | `CMSPlugin` / `CMSClientPlugin` | `ContentPlugin` / `ContentClientPlugin` |
 | `ComarkRegistry` | `ContentRegistry` |
-| `sources: { … }` on one instance | one `source` per instance, compose with `contentHub([...])` |
+| `sources: { … }` on one instance | one `source` per instance, compose with `createContentHub([...])` |
 | `cache: { loadManifest, loadSnapshot }` | `withSnapshot(source, snapshotLoader, manifestLoader?)` |
 | `generateNavigationTree` | `generateNavigation` |
 | `comark-content/plugins/sql-query.client` | `comark-content/plugins/sql-query/client` |
@@ -260,13 +260,13 @@ export default defineNuxtConfig({
 
 ```diff
 - import { createCMS } from 'comark-content'
-+ import { comarkContent } from 'comark-content'
++ import { createContent } from 'comark-content'
   import fs from 'comark-content/sources/fs'
 
 - export const content = createCMS({
 -   sources: { content: fs('./content') },
 - })
-+ export const content = comarkContent({
++ export const content = createContent({
 +   source: fs('./content'),
 + })
 ```
@@ -274,11 +274,12 @@ export default defineNuxtConfig({
 Several sources:
 
 ```ts
-import { comarkContent, contentHub } from 'comark-content'
+import { createContent, createContentHub } from 'comark-content'
+import fs from 'comark-content/sources/fs'
 
-const docs = comarkContent('docs', { source: fs('./docs', { prefix: '/docs' }) })
-const blog = comarkContent('blog', { source: fs('./blog', { prefix: '/blog' }) })
-export const content = contentHub([docs, blog])
+const docs = createContent('docs', { source: fs('./docs', { prefix: '/docs' }) })
+const blog = createContent('blog', { source: fs('./blog', { prefix: '/blog' }) })
+export const content = createContentHub([docs, blog])
 ```
 
 ## Queries with simple path filtering

@@ -28,7 +28,7 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
     try {
       const response = await fetch(server.url)
       expect(await response.text()).toContain('Hello')
-      expect(response.headers.get('x-cache-tags')?.split(',').sort()).toEqual(['content', 'content:path:/', 'content:query', 'content:source:content'])
+      expect(response.headers.get('x-cache-tags')?.split(',').sort()).toEqual(['content', 'content:path:/', 'content:query:content', 'content:source:content'])
     }
     finally {
       server.stop()

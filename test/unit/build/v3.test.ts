@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { comarkContent, generateSourceTypes } from 'comark-content'
+import { createContent, generateSourceTypes, type JsonSchema } from 'comark-content'
 import { describe, it, expect, vi } from 'vitest'
 import { resolveContentConfigs, setupV3 } from '../../../src/build/v3'
 import { createProject } from './project'
@@ -34,9 +34,9 @@ describe.each(['zod', '@nuxt/content'])('collection types from %s', (from) => {
       export default { collections: { docs: { type: 'data', source: '**', schema } } }
     `)
     const { typegen } = setupV3(nuxt, resolve, {})
-    const schema = JSON.parse(JSON.stringify(typegen.declaredSchema('docs')))
+    const schema: JsonSchema = JSON.parse(JSON.stringify(typegen.declaredSchema('docs')))
     const source = { parsed: true as const, snapshot: () => ({ items: [], time: 0 }), schema }
-    const content = comarkContent('docs', { source })
+    const content = createContent('docs', { source })
     return generateSourceTypes({ ...content, hooks: typegen.hooks(content.hooks) })
   }
 

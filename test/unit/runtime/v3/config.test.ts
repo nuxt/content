@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { comarkContent, type Source } from 'comark-content'
+import { createContent, type JsonSchema, type Source } from 'comark-content'
 import yaml from 'comark-content/plugins/yaml'
 import { readContentConfigSources } from '../../../../src/runtime/v3'
 import { filterSource } from '../../../../src/runtime/v3/config/sources'
@@ -10,7 +10,7 @@ const configPath = fileURLToPath(new URL('../../../fixtures/content-config/conte
 
 function loadSources() {
   // `cwd`/`rootDir` are derived from the (absolute) config path.
-  return readContentConfigSources(configPath) as Record<FixtureCollection, Source> & Record<string, Source | undefined>
+  return readContentConfigSources(configPath) as Record<FixtureCollection, Source<JsonSchema>> & Record<string, Source | undefined>
 }
 
 type FixtureCollection = 'agencies' | 'blog' | 'custom' | 'docs' | 'guide' | 'index' | 'landing' | 'localized' | 'raw' | 'remote'
@@ -50,7 +50,7 @@ describe('readContentConfigSources', () => {
   })
 
   it('drops the numbering of a glob directory from paths and navigation, like v3', async () => {
-    const content = comarkContent('guide', { source: loadSources().guide })
+    const content = createContent('guide', { source: loadSources().guide })
     expect((await content.list()).map(file => file.path)).toEqual(['/guide/intro'])
     const navigation = await content.navigation()
     expect(navigation).toMatchObject([
@@ -77,7 +77,7 @@ describe('readContentConfigSources', () => {
   it('tags files with their collection type', async () => {
     const sources = loadSources()
     const list = async (name: FixtureCollection) => {
-      const content = comarkContent(name, { source: sources[name], plugins: [yaml(), fileMeta()] })
+      const content = createContent(name, { source: sources[name], plugins: [yaml(), fileMeta()] })
       return (await content.list()).map(file => file.meta.collectionType)
     }
     expect(await list('blog')).toEqual(['page', 'page'])
@@ -184,12 +184,12 @@ describe('readContentConfigSources', () => {
     // `i18n/*/private/**` must still match `private/notes.md` under `i18n/en`.
     expect(await sources.localized.keys()).toEqual(['page.md'])
     expect(await sources.localized.getItem('private/notes.md')).toBeNull()
-    const content = comarkContent('localized', { source: sources.localized })
+    const content = createContent('localized', { source: sources.localized })
     expect((await content.list()).map(file => file.path)).toEqual(['/i18n/en/page'])
   })
 
   it('keeps files outside the include glob out of the collection', async () => {
-    const content = comarkContent('blog', { source: loadSources().blog, plugins: [yaml()] })
+    const content = createContent('blog', { source: loadSources().blog, plugins: [yaml()] })
     expect((await content.list()).map(file => file.path).sort()).toEqual(['/blog/a', '/blog/b'])
   })
 

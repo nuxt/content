@@ -1,4 +1,4 @@
-import { comarkContent, contentHub } from 'comark-content/runtime'
+import { createContent, createContentHub } from 'comark-content/runtime'
 import type { ContentClient } from 'comark-content/client'
 import { createContentClient } from 'comark-content/client'
 import snapshot from 'comark-content/sources/snapshot'
@@ -31,9 +31,9 @@ export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentC
  */
 export function createContentFromSnapshot(names: string[], plugins?: ContentPlugin<any>[]): ContentClient {
   // A push between separate manifest and snapshot requests could mix commits.
-  const create = (name: string) => comarkContent(name, { source: snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`), plugins })
+  const create = (name: string) => createContent(name, { source: snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`), plugins })
   if (names.length === 1) {
     return create(names[0]!) as unknown as ContentClient
   }
-  return contentHub(names.map(create), { basePath: CONTENT_BASE_PATH }) as unknown as ContentClient
+  return createContentHub(names.map(create), { basePath: CONTENT_BASE_PATH }) as unknown as ContentClient
 }

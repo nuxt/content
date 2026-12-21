@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, it, expect } from 'vitest'
 import { chromium, type Browser } from 'playwright-core'
 import { setup, useTestContext } from '@nuxt/test-utils/e2e'
+import type { NuxtContentWorker } from '../../src/runtime/app/worker/client'
 import { serveStatic } from '../fixtures/static-server'
 
 type SearchResult = { id: string, source: string, title: string, content: string }
@@ -131,20 +132,26 @@ describe('search in a web worker, on a static host', async () => {
     await page.goto(url)
     await page.locator('#status', { hasText: 'ready' }).waitFor({ timeout: 30_000 })
 
-    type Worker = { search: (q: string) => Promise<SearchResult[]>, instances: { value: string[] }, basePaths: { value: Record<string, string> } }
+    type Worker = NuxtContentWorker & { instances: { value: string[] }, basePaths: { value: Record<string, string> } }
+    const navigation = (names?: string | string[]) => page.evaluate(names => (window as unknown as { __worker: Worker }).__worker.navigation(names), names)
     const search = (query: string) => page.evaluate(query => (window as unknown as { __worker: Worker }).__worker.search(query).then(results => results.map(result => result.id).sort()), query)
     const snapshots = () => Promise.all(page.workers().map(worker => worker.evaluate(() => performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname).filter(path => path.endsWith('.json')))))
 
+    expect(await page.evaluate(() => (window as unknown as { __cold: NuxtContentWorker }).__cold.navigation(['docs']))).toMatchObject([{ path: '/docs' }])
+    expect(await navigation([])).toEqual([])
     expect(await snapshots()).toEqual([['/__nuxt_content/snapshot/docs.json']])
     expect(await search('quokka')).toEqual([])
 
     await page.evaluate(() => (window as unknown as { __worker: Worker }).__worker.basePaths.value = { docs: '/commits/b' })
     await expect.poll(() => search('quokka'), { timeout: 30_000 }).toEqual(['/docs/en/quokka#quokka'])
     expect(await search('wombat')).toEqual([])
+    expect(await navigation()).toMatchObject([{ path: '/docs', children: [{ path: '/docs/en', children: [{ path: '/docs/en/quokka' }] }] }])
     expect(await snapshots()).toEqual([['/commits/b/snapshot/docs.json']])
 
     await page.evaluate(() => (window as unknown as { __worker: Worker }).__worker.instances.value = ['docs', 'blog'])
     await expect.poll(() => search('platypus').then(pages), { timeout: 30_000 }).toEqual(['/blog/platypus'])
+    expect((await navigation()).map(item => item.path).sort()).toEqual(['/blog', '/docs'])
+    expect(await navigation('blog')).toMatchObject([{ path: '/blog' }])
     expect(await snapshots()).toEqual([['/commits/b/snapshot/docs.json', '/__nuxt_content/snapshot/blog.json']])
     await page.close()
   })

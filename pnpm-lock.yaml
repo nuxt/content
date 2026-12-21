@@ -204,8 +204,8 @@ importers:
         specifier: ^0.10.0
         version: 0.10.0
       comark-content:
-        specifier: ^0.8.0
-        version: 0.8.0(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4))
+        specifier: https://pkg.pr.new/comark-content@2a23b77
+        version: https://pkg.pr.new/comark-content@2a23b77(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4))
       defu:
         specifier: ^6.1.7
         version: 6.1.7
@@ -310,8 +310,8 @@ importers:
         specifier: link:../..
         version: link:../..
       comark-content:
-        specifier: ^0.8.0
-        version: 0.8.0(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4))
+        specifier: https://pkg.pr.new/comark-content@2a23b77
+        version: https://pkg.pr.new/comark-content@2a23b77(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4))
       nuxt:
         specifier: ^4.7.1
         version: 4.7.1(d65160be2e99af4f05cc4c292bb43bed)
@@ -3672,8 +3672,9 @@ packages:
   colortranslator@5.0.0:
     resolution: {integrity: sha512-Z3UPUKasUVDFCDYAjP2fmlVRf1jFHJv1izAmPjiOa0OCIw1W7iC8PZ2GsoDa8uZv+mKyWopxxStT9q05+27h7w==}
 
-  comark-content@0.8.0:
-    resolution: {integrity: sha512-sB9Ac+GZrY6Hb7X34b+MbgmzmoGrKZB4eVF1IBNjztX5fIHVWwiIjMdmgwRBKzjRHo1RyYYTJzMpNGxeBNHHng==}
+  comark-content@https://pkg.pr.new/comark-content@2a23b77:
+    resolution: {integrity: sha512-CT17fUy2D/qgWISODpXSbiEKkhaRNfwsN4lQRHyHZ3Y1uiWP9Em2VHh88Id+fq3QLNkBCo6JE+sq36B0ARG1BQ==, tarball: https://pkg.pr.new/comark-content@2a23b77}
+    version: 0.9.0
     engines: {node: '>=22.18.0'}
     hasBin: true
     peerDependencies:
@@ -10284,7 +10285,7 @@ snapshots:
 
   colortranslator@5.0.0: {}
 
-  comark-content@0.8.0(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4)):
+  comark-content@https://pkg.pr.new/comark-content@2a23b77(forges@0.4.1)(unstorage@1.17.6(db0@0.3.4)):
     dependencies:
       comark: 0.10.0
       hookable: 6.1.2
