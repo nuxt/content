@@ -41,6 +41,20 @@ Compared to v3's `<ContentRenderer>`:
 
 `<ContentRenderer>` still works as a deprecated alias, as part of the v3 compatibility layer, and keeps the `empty` slot, component names and `body`-only documents. It's registered while `content.compatibilityVersion` is `3` (the default), its generated type is marked `@deprecated`, and in development it logs a warning once. With `compatibilityVersion: 4`, only `<ContentDocument>` is registered.
 
+## Reading component bindings
+
+If you only render documents with `<ContentRenderer>` or `<ContentDocument>`, you don't need to change how you pass bindings.
+
+If you read `body.value` directly, Nuxt Content v4 exposes object and array bindings as JavaScript values, even with `compatibilityVersion: 3`. For example, Comark parses `:props='{"color":"neutral"}'` as an object, while `:collapse="true"` remains a string.
+
+To support both v3 and v4, check the type before parsing a JSON binding:
+
+```diff
+- const props = JSON.parse(attributes[':props'])
++ const value = attributes[':props']
++ const props = typeof value === 'string' ? JSON.parse(value) : value
+```
+
 ## Server config
 
 ```ts
@@ -55,15 +69,42 @@ export const content = createNuxtContent({
   source: fs('content', { cwd: import.meta.rootDir }),
   plugins: [media()],
 })
+```
 
-// or several named sources → contentHub under the hood
-export const content = createNuxtContent({
-  sources: {
-    docs: fs('content/docs', { cwd: import.meta.rootDir, prefix: '/docs' }),
-    blog: fs('content/blog', { cwd: import.meta.rootDir, prefix: '/blog' }),
+For several sources in v4, replace the v3 `sources` option with a hub:
+
+```ts
+import { createNuxtContent, createNuxtContentHub } from '@nuxt/content/server'
+import fs from 'comark-content/sources/fs'
+
+export const content = createNuxtContentHub([
+  createNuxtContent({ name: 'docs', source: fs('content/docs', { cwd: import.meta.rootDir, prefix: '/docs' }) }),
+  createNuxtContent({ name: 'blog', source: fs('content/blog', { cwd: import.meta.rootDir, prefix: '/blog' }) }),
+])
+```
+
+### SQLite connector
+
+Remove `content.experimental.sqliteConnector: 'native'` from `nuxt.config.ts`. With `content.compatibilityVersion: 3` (the default), Nuxt Content v4 already uses `node:sqlite` on the server and SQLite WebAssembly in the browser. You don't need a replacement option.
+
+### `nuxt-llms`
+
+Nuxt Content v4 no longer provides the `nuxt-llms` bridge, even with `compatibilityVersion: 3`. Install `nuxt-agent-discovery@0.9.0` alongside `nuxt-llms`. It serves `/raw/**.md` and supplies content to `nuxt-llms` for `/llms.txt` and, if enabled, `/llms-full.txt`.
+
+For sections that match a navigation subtree, replace `contentCollection` and `contentFilters` with the subtree's `navigation` path:
+
+```ts
+// nuxt.config.ts
+export default defineNuxtConfig({
+  modules: ['@nuxt/content', 'nuxt-llms', 'nuxt-agent-discovery'],
+  llms: {
+    domain: 'https://example.com',
+    sections: [{ title: 'Guides', navigation: '/guides' }],
   },
 })
 ```
+
+`navigation` selects pages in that subtree. It can't express field filters such as `to IS NULL`. Use explicit `links` for sections that need a different set of pages.
 
 ### v3 server composables
 

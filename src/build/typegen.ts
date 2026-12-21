@@ -59,7 +59,7 @@ async function generateContentTypes(content: ContentSurface, { readContent, decl
       manifest = { sources: [instance.name], items: {}, time: 0, schemas: { [instance.name]: schema } }
     }
     // Already initialized above; `generateSourceTypes` would otherwise re-init.
-    return { name: instance.name, hooks: wrapHooks(instance.hooks), init: async () => {}, manifest: async () => manifest } as unknown as AnyComarkContent
+    return { name: instance.name, fieldTypes: instance.fieldTypes, logger: instance.logger, hooks: wrapHooks(instance.hooks), init: async () => {}, manifest: async () => manifest } as unknown as AnyComarkContent
   }))
 
   try {

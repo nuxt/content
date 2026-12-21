@@ -13,9 +13,8 @@ export type { ResolvedContentCollections } from './config/types'
  * string, a `{ include, exclude, prefix, cwd, repository }` object, or an array
  * of those). This maps every descriptor onto a Comark `Source` built from the
  * `fs`/`github` source factories; a collection that declares several descriptors
- * is combined into one via {@link mergeSources}, so the result is keyed by
- * collection name and can be handed straight to `contentHub()` (one instance
- * per collection) or used as the `sources` map of `createNuxtContent()`.
+ * is combined into one via {@link mergeSources}.
+ * In v3 compatibility mode, pass the result to `createNuxtContent()` as `sources`.
  *
  * Each source carries the descriptor's `prefix` and a `schema` derived from the
  * collection's `z` schema (as Comark's minimal JSON Schema). `page` collections

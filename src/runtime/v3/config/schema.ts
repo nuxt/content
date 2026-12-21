@@ -1,4 +1,5 @@
 import type { JsonSchema } from 'comark-content'
+import type { $ZodTypes } from 'zod/v4/core'
 
 // --- Minimal zod-compatible recording builder -------------------------------
 // Only the shape needed to produce Comark's minimal JSON Schema is captured;
@@ -55,34 +56,28 @@ export const zShim = new Proxy({} as Record<string, (...args: unknown[]) => ZNod
       : undefined,
 })
 
-function isZNode(value: unknown): value is ZNode {
-  return !!value && typeof value === 'object' && '__zkind' in value
-}
+/** Read Zod 4 definitions without loading a second copy of the project's Zod. */
+function asNode(value: unknown): ZNode | undefined {
+  if (!value || typeof value !== 'object') return
+  if ('__zkind' in value) return value as ZNode
+  if (!('_zod' in value)) return
 
-function isZodObject(value: unknown): value is ZodObject {
-  const type = (value as { _def?: { type?: string } } | null)?._def?.type
-  return type === 'object' && !!value && typeof (value as ZodObject).shape === 'object'
-}
-
-/** Minimal conversion of a real zod object — enough to name the index columns. */
-function zodObjectSchema(schema: ZodObject): JsonSchema {
-  const properties: Record<string, JsonSchema> = {}
-  const required: string[] = []
-  for (const [key, field] of Object.entries(schema.shape)) {
-    properties[key] = zodFieldSchema(field)
-    if (!field.isOptional?.()) required.push(key)
+  const { def, optin } = (value as $ZodTypes)._zod
+  const node: ZNode = { __zkind: def.type, __zargs: [], __zoptional: !!optin }
+  switch (def.type) {
+    case 'optional':
+    case 'default': {
+      const inner = asNode(def.innerType)
+      if (inner) return { ...inner, __zoptional: true }
+      return
+    }
+    case 'object': return { ...node, __zargs: [def.shape] }
+    case 'array': return { ...node, __zargs: [def.element] }
+    case 'union': return { ...node, __zargs: [def.options] }
+    case 'enum': return { ...node, __zargs: [def.entries] }
+    case 'literal': return { ...node, __zargs: [def.values] }
   }
-  return { type: 'object', properties, ...(required.length ? { required } : {}) }
-}
-
-function zodFieldSchema(field: ZodField): JsonSchema {
-  const type = (field as { _def?: { type?: string } })._def?.type
-  if (type === 'object' && field.shape) return zodObjectSchema(field as ZodObject)
-  if (type === 'array') return { type: 'array', items: field.element ? zodFieldSchema(field.element) : {} }
-  if (type === 'number') return { type: 'number' }
-  if (type === 'boolean') return { type: 'boolean' }
-  if (type === 'string' || type === 'enum' || type === 'literal') return { type: 'string' }
-  return {}
+  return node
 }
 
 /**
@@ -134,40 +129,45 @@ export function withPageDefaults(schema: JsonSchema | undefined): JsonSchema {
  * the `zod` package itself. Both have to produce columns, otherwise a query for
  * a declared field (`order('date')`) hits a table that never got the column.
  */
-export function toComarkSchema(schema: unknown): JsonSchema | undefined {
-  if (isZNode(schema)) return resolveSchema(schema)
-  if (isZodObject(schema)) return zodObjectSchema(schema)
-  return undefined
+export function toComarkSchema(schema: unknown): FieldSchema | undefined {
+  const node = asNode(schema)
+  if (node) return resolveSchema(node)
 }
 
-interface ZodObject {
-  shape: Record<string, ZodField>
+export type FieldSchema = JsonSchema & { anyOf?: FieldSchema[], v3Literals?: string[] }
+
+// Collection schemas cross a JSON boundary before type generation.
+function literalType(value: unknown): string {
+  if (typeof value === 'bigint') return `${value}n`
+  if (value === undefined) return 'undefined'
+  return JSON.stringify(value)
 }
 
-interface ZodField {
-  shape?: Record<string, ZodField>
-  element?: ZodField
-  isOptional?: () => boolean
-}
-
-function resolveSchema(node: ZNode): JsonSchema {
+function resolveSchema(node: ZNode): FieldSchema {
+  const [arg] = node.__zargs
   switch (node.__zkind) {
     case 'object':
       return objectSchema(node)
     case 'array':
-      return { type: 'array', items: isZNode(node.__zargs[0]) ? resolveSchema(node.__zargs[0]) : {} }
+      return { type: 'array', items: toComarkSchema(arg) ?? {} }
+    case 'union': {
+      const anyOf = (arg as unknown[]).map(option => toComarkSchema(option) ?? {})
+      const types = anyOf.flatMap(field => field.type ?? [])
+      return { type: [...new Set(types)], anyOf }
+    }
     case 'number':
       return { type: 'number' }
     case 'boolean':
       return { type: 'boolean' }
     case 'record':
       return { type: 'object' }
-    case 'string':
     case 'enum':
+      return { type: 'string', v3Literals: Object.values(arg as object).map(literalType) }
     case 'literal':
+      return { type: 'string', v3Literals: [arg].flat().map(literalType) }
+    case 'string':
       return { type: 'string' }
     default:
-      // union/intersection/any/unknown/… — leave the type open.
       return {}
   }
 }
@@ -183,8 +183,9 @@ function objectSchema(node: ZNode): JsonSchema {
 
   const properties: Record<string, JsonSchema> = {}
   const required: string[] = []
-  for (const [key, child] of Object.entries(shape)) {
-    if (!isZNode(child)) {
+  for (const [key, field] of Object.entries(shape)) {
+    const child = asNode(field)
+    if (!child) {
       continue
     }
     properties[key] = resolveSchema(child)
