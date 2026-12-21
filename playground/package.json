@@ -10,9 +10,9 @@
   },
   "devDependencies": {
     "@nuxt/content": "latest",
-    "@nuxt/ui": "^4.13.1",
+    "@nuxt/ui": "^4.13.3",
     "nuxt": "^4.7.1",
-    "nuxt-llms": "^0.3.2",
+    "nuxt-llms": "^0.3.3",
     "remark-code-import": "^1.2.0",
     "shiki-transformer-color-highlight": "^1.1.0"
   }
