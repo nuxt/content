@@ -142,6 +142,10 @@ export function charIndexAtByteOffset(str: string, targetBytes: number): number 
   return read
 }
 
+function isIndexColumn(collection: ResolvedCollection, column: string) {
+  return column === 'id' || !!collection.fields[column]
+}
+
 // Convert collection data to SQL insert statement
 export function generateCollectionInsert(collection: ResolvedCollection, data: ParsedContentFile): { queries: string[], hash: string } {
   const fields: string[] = []
@@ -193,68 +197,71 @@ export function generateCollectionInsert(collection: ResolvedCollection, data: P
   })
 
   const valuesHash = hash(values)
-  values.push(`'${valuesHash}'`)
+  const insert = (rowHash: string) => `INSERT INTO ${collection.tableName} VALUES (${values.join(', ')}, '${rowHash}');`
+  const sql = insert(valuesHash)
+  const size = utf8ByteLength(sql)
+  if (size < MAX_SQL_QUERY_SIZE) {
+    return { queries: [sql], hash: valuesHash }
+  }
 
-  let index = 0
-  const sql = `INSERT INTO ${collection.tableName} VALUES (${'?, '.repeat(values.length).slice(0, -2)});`
-    .replace(/\?/g, () => values[index++] as string)
+  // A row may exceed the limit even when no individual field does. Defer
+  // enough of the largest string literals to bring the entire INSERT under it.
+  // A temporary prefix could collide with an existing unique value.
+  const uniqueFields = new Set(collection.indexes?.flatMap(index =>
+    index.unique && index.columns.every(column => isIndexColumn(collection, column)) ? index.columns : [],
+  ))
+  const columns = values.flatMap((value, index) => {
+    if (fields[index] === 'id' || uniqueFields.has(fields[index]!) || typeof value !== 'string' || !value.startsWith('\'') || value.length <= 2) return []
+    const text = value.slice(1, -1)
+    return [{ index, text, bytes: utf8ByteLength(text) }]
+  }).sort((a, b) => b.bytes - a.bytes)
 
-  if (utf8ByteLength(sql) < MAX_SQL_QUERY_SIZE) {
-    return {
-      queries: [sql],
-      hash: valuesHash,
+  function getSliceIndex(text: string, bytes: number) {
+    const end = charIndexAtByteOffset(text, bytes)
+    if (end === text.length) return end
+    let cut = end
+    while (cut > 0 && ['\\', '"', '\''].includes(text[cut - 1]!)) cut--
+    if (cut > 0) return cut
+    // A full slice of escapes must still advance without splitting doubled SQL quotes.
+    let start = end
+    while (start > 0 && text[start - 1] === '\'') start--
+    return end - (end - start) % 2
+  }
+
+  const update = (field: string, text: string, from: string, to: string) =>
+    `UPDATE ${collection.tableName} SET ${field} = CONCAT(${field}, '${text}'), "__hash__" = '${to}' WHERE id = ${values[0]} AND "__hash__" = '${from}';`
+
+  // Reserve room for the longest intermediate hash in both kinds of statement.
+  const maxHash = `${valuesHash}-${sql.length}`
+  const chunks: { field: string, text: string, hash: string }[] = []
+  let excess = size + maxHash.length - valuesHash.length - MAX_SQL_QUERY_SIZE + 1
+  let offset = 0
+  for (const { index, text, bytes } of columns) {
+    if (excess <= 0) break
+
+    let start = getSliceIndex(text, Math.max(0, Math.min(SLICE_SIZE - 1, bytes - excess)))
+    values[index] = `'${text.slice(0, start)}'`
+    excess -= bytes - utf8ByteLength(text.slice(0, start))
+
+    const field = `"${fields[index]}"`
+    const limit = Math.min(SLICE_SIZE, MAX_SQL_QUERY_SIZE - utf8ByteLength(update(field, '', maxHash, maxHash)) - 1)
+    if (limit < 4) throw new Error('Row id or field name too large to split SQL statement')
+
+    while (start < text.length) {
+      const end = start + getSliceIndex(text.slice(start), limit)
+      chunks.push({ field, text: text.slice(start, end), hash: `${valuesHash}-${offset + start + 1}` })
+      start = end
     }
+    offset += text.length + 1
   }
 
-  // Split the SQL into multiple statements:
-  // Take the biggest column to insert (usually body) and split the column in multiple strings
-  // first we insert the row in the database, then we update it with the rest of the string by concatenation
-  const biggestColumn = [...values].sort((a, b) => utf8ByteLength(String(b)) - utf8ByteLength(String(a)))[0]
-  const bigColumnIndex = values.indexOf(biggestColumn!)
-  const bigColumnName = fields[bigColumnIndex]
+  if (excess > 0) throw new Error('Row too large to split SQL statement')
 
-  function getSliceIndex(column: string, initialIndex: number) {
-    let sliceIndex = initialIndex
-    while (['\\', '"', '\''].includes(column[sliceIndex - 1]!)) {
-      sliceIndex -= 1
-    }
-    return sliceIndex
-  }
-
-  if (typeof biggestColumn === 'string') {
-    let sliceIndex = getSliceIndex(biggestColumn, charIndexAtByteOffset(biggestColumn, SLICE_SIZE))
-
-    values[bigColumnIndex] = `${biggestColumn.slice(0, sliceIndex)}'`
-    index = 0
-
-    const bigValueSliceWithHash = [...values.slice(0, -1), `'${valuesHash}-${sliceIndex}'`]
-
-    const SQLQueries = [
-      `INSERT INTO ${collection.tableName} VALUES (${'?, '.repeat(bigValueSliceWithHash.length).slice(0, -2)});`.replace(/\?/g, () => bigValueSliceWithHash[index++] as string),
-    ]
-    while (sliceIndex < biggestColumn.length) {
-      const prevSliceIndex = sliceIndex
-      const rawIndex = charIndexAtByteOffset(biggestColumn.slice(sliceIndex), SLICE_SIZE) + sliceIndex
-      sliceIndex = rawIndex >= biggestColumn.length ? biggestColumn.length + 1 : getSliceIndex(biggestColumn, rawIndex)
-
-      const isLastSlice = sliceIndex > biggestColumn.length
-      const newSlice = `'${biggestColumn.slice(prevSliceIndex, sliceIndex)}` + (!isLastSlice ? '\'' : '')
-      const sliceHash = isLastSlice ? valuesHash : `${valuesHash}-${sliceIndex}`
-      SQLQueries.push([
-        'UPDATE',
-        collection.tableName,
-        `SET ${bigColumnName} = CONCAT(${bigColumnName}, ${newSlice}), "__hash__" = '${sliceHash}'`,
-        'WHERE',
-        `id = ${values[0]} AND "__hash__" = '${valuesHash}-${prevSliceIndex}';`,
-      ].join(' '))
-    }
-    return { queries: SQLQueries, hash: valuesHash }
-  }
-
-  return {
-    queries: [sql],
-    hash: valuesHash,
-  }
+  const queries = [
+    insert(chunks[0]!.hash),
+    ...chunks.map((chunk, index) => update(chunk.field, chunk.text, chunk.hash, chunks[index + 1]?.hash || valuesHash)),
+  ]
+  return { queries, hash: valuesHash }
 }
 
 /**
@@ -288,9 +295,7 @@ export function generateCollectionIndexStatements(collection: ResolvedCollection
 
   for (const index of collection.indexes) {
     // Validate columns exist in schema
-    const invalidColumns = index.columns.filter(
-      column => !collection.fields[column] && column !== 'id',
-    )
+    const invalidColumns = index.columns.filter(column => !isIndexColumn(collection, column))
 
     if (invalidColumns.length > 0) {
       logger.warn(
