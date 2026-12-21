@@ -1,5 +1,5 @@
 import { createNuxtContent, createNuxtContentHub } from '@nuxt/content/server'
-import fs from 'comark-content/sources/fs'
+import fs from '@nuxt/content/sources/fs'
 
 export const content = createNuxtContentHub([
   createNuxtContent({ name: 'docs', source: fs('content/docs', { cwd: import.meta.rootDir, prefix: '/docs' }) }),

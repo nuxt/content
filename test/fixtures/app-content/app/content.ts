@@ -1,5 +1,5 @@
 import { createNuxtContent } from '@nuxt/content/app'
-import type { ContentPlugin } from 'comark-content'
+import type { ContentPlugin } from '@nuxt/content'
 
 const project: ContentPlugin = {
   name: 'probe-project',

@@ -46,7 +46,7 @@
 </template>
 
 <script setup lang="ts">
-import type { NavigationItem } from 'comark-content'
+import type { NavigationItem } from '@nuxt/content'
 
 const { data: blogNav } = await useAsyncData('nav-blog', () => queryCollectionNavigation('blog'))
 const { data: docsNav } = await useAsyncData('nav-docs', () => queryCollectionNavigation('docs'))

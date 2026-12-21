@@ -10,6 +10,7 @@
 - `src/build/` runs in the module process and is bundled into `dist/module.mjs`. It imports `src/runtime/shared` only.
 - `src/runtime/` is shipped file by file to `dist/runtime`, so it can't import `src/build`, `src/module.ts`, or `src/types.ts`.
   - `shared/` and `utils/` are plain TypeScript: no Nuxt, Vue, or Nitro import. `utils/` is the public `@nuxt/content/utils`.
+  - `sources/`, `database/`, and `plugins/` re-export the comark-content entries users may import, one file per entry, with their runtime values and types listed by name. Add an entry there instead of telling users to install comark-content.
   - `server/` is bundled by Nitro. `app/` is bundled by Vite. Neither imports the other: put the code they share in `shared/`.
   - `v3/` is the Content v3 compatibility layer, with the same `app/`, `server/`, and `shared/` split.
 - Only `src/module.ts`, `src/build/v3.ts`, and `src/runtime/v3` know v3. Removing the layer must stay a matter of deleting those two paths.

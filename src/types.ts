@@ -4,6 +4,27 @@ import type { TocOptions } from './build/toc'
 
 export type { HighlightOptions, TocOptions }
 
+export type {
+  ComarkContent as ContentInstance,
+  ContentFile,
+  ContentFileMeta,
+  ContentListFile,
+  ContentPlugin,
+  ContentPluginContext,
+  ContentClient,
+  ContentHooks,
+  NavigationItem,
+  Manifest,
+  Source,
+  ContentSource,
+  ParsedSource,
+  CacheOptions,
+  CacheDriver,
+  JsonSchema,
+  SearchOptions,
+  SearchResult,
+} from 'comark-content'
+
 // Module options TypeScript interface definition
 export interface ModuleOptions {
   watch?: boolean

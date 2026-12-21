@@ -68,9 +68,12 @@ export default defineNuxtModule<ModuleOptions>({
       'import.meta.content.payloadExtraction': !!nuxt.options.experimental.payloadExtraction,
       ...v3?.defines,
     }
+    // The comark-content re-exports, which server and app files both import.
+    const sharedAlias = Object.fromEntries(['sources', 'database', 'plugins'].map(dir => [`@nuxt/content/${dir}`, resolve(`./runtime/${dir}`)]))
     const alias = {
       // Point the entries' imports at the runtime: the package exports target `dist/runtime/*.js`, which a stubbed build doesn't emit.
       '@nuxt/content/server': resolve('./runtime/server/content'),
+      ...sharedAlias,
       ...v3?.alias,
     }
 
@@ -128,6 +131,7 @@ export default defineNuxtModule<ModuleOptions>({
     addImports({ name: 'content', from: appEntry })
     nuxt.options.alias['@nuxt/content/app'] = resolve('./runtime/app/content')
     nuxt.options.alias['@nuxt/content/worker'] = resolve('./runtime/app/worker/index')
+    Object.assign(nuxt.options.alias, sharedAlias)
     nuxt.options.vite.define = defu(nuxt.options.vite.define, {
       'import.meta.content.compatibilityVersion': JSON.stringify(options.compatibilityVersion),
       // The instance names, inlined for `app/content.ts`: it can't `await` the manifest that lists them.

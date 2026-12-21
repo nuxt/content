@@ -27,6 +27,9 @@
     "./app": "./dist/runtime/app/content.js",
     "./worker": "./dist/runtime/app/worker/index.js",
     "./utils": "./dist/runtime/utils/index.js",
+    "./sources/*": "./dist/runtime/sources/*.js",
+    "./database/*": "./dist/runtime/database/*.js",
+    "./plugins/*": "./dist/runtime/plugins/*.js",
     "./server": "./dist/runtime/server/content.js"
   },
   "main": "./dist/module.mjs",

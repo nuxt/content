@@ -1,5 +1,5 @@
 import { createNuxtContent, createNuxtContentHub } from '@nuxt/content/server'
-import forge, { lastCommit } from 'comark-content/sources/forge'
+import forge, { lastCommit } from '@nuxt/content/sources/forge'
 import { sharedDriver } from '../../live/server/cache'
 import { provider } from '../../live/server/forge'
 

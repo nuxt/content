@@ -1,5 +1,5 @@
 import { createNuxtContent } from '@nuxt/content/server'
-import forge, { lastCommit } from 'comark-content/sources/forge'
+import forge, { lastCommit } from '@nuxt/content/sources/forge'
 import { provider } from './forge'
 
 export const content = createNuxtContent({

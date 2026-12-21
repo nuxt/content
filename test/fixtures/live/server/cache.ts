@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { CacheDriver } from 'comark-content'
+import type { CacheDriver } from '@nuxt/content'
 
 /** A shared cache only the servers can reach, as Vercel's Runtime Cache: it throws without `LIVE_CACHE_DIR`, which the build doesn't set. */
 export function sharedDriver(): CacheDriver {

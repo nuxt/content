@@ -54,7 +54,7 @@ export default createConfigForNuxt({
       },
     },
     boundary(['src/build/**', 'src/types.ts'], ['v3', 'runtime'], ['src/build/v3.ts']),
-    boundary(['src/runtime/{shared,utils}/**'], ['v3', 'build', 'app', 'server', 'framework']),
+    boundary(['src/runtime/{shared,utils,sources,database,plugins}/**'], ['v3', 'build', 'app', 'server', 'framework']),
     boundary(['src/runtime/server/**'], ['v3', 'build', 'app']),
     boundary(['src/runtime/app/**'], ['v3', 'build', 'server']),
     boundary(['src/runtime/v3/config/**'], ['build', 'app', 'server']),
