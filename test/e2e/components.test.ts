@@ -66,8 +66,13 @@ describe('content components', async () => {
     expect(markdown).toContain('[Nofollow link](https://nofollow.dev){rel="nofollow"}')
   })
 
-  it('renders a bundled component from `components/content`', async () => {
+  it('prefers app content over regular and layer components with the same name', async () => {
     expect(await $fetch<string>('/')).toContain('<div class="bundled-component">')
+  })
+
+  it('renders an acronym by both its registered name and nested path', async () => {
+    const html = await $fetch<string>('/')
+    expect(html.match(/<span>My UI<\/span>/g)).toHaveLength(2)
   })
 
   it('renders a lazy component from `components/content/*.lazy.vue`', async () => {

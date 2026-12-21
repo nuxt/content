@@ -36,11 +36,14 @@ export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { ser
     exclude: ['@sqlite.org/sqlite-wasm'],
   })
 
-  for (const layer of [...nuxt.options._layers].reverse()) {
+  const layers = nuxt.options._layers
+  for (const [index, layer] of [...layers].reverse().entries()) {
     const path = join(layer.config.srcDir, 'components/content')
     if (statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
       addComponentsDir({
         path,
+        // Nuxt deduplicates names before the template runs, with priorities 1 through N for regular directories.
+        priority: layers.length + index + 1,
         pathPrefix: false,
         prefix: '',
         extendComponent(component) {

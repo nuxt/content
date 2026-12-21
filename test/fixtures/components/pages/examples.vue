@@ -5,7 +5,10 @@ import { ModalExample, LazyModalExample, TestBundled } from '#components'
 <template>
   <div>
     <ModalExample />
-    <LazyModalExample />
+    <ContentDocument
+      :value="{ nodes: [['modal-example', {}]] }"
+      :components="{ 'modal-example': LazyModalExample }"
+    />
     <TestBundled />
   </div>
 </template>

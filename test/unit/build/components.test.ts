@@ -60,6 +60,15 @@ describe('componentsTemplate', () => {
     expect(winner([global('Foo'), fromModule('Foo'), project('Foo')])).toBe('global')
   })
 
+  it('ranks acronym variants under a single Markdown tag', () => {
+    const template = componentsTemplate([
+      component('MyUI', '/app/components/content/MyUI.vue', { meta: { contentName: 'MyUI' } }),
+      project('MyUi'),
+    ], ['/app'], collectContentComponents([{ nodes: [['my-ui', {}]] }]))
+    expect(template).toContain('/content/MyUI.vue')
+    expect(template).not.toContain('/components/MyUi.vue')
+  })
+
   it('S2: picks `components/content` over every other source', () => {
     const others = [global('Foo'), global('ProseFoo'), fromModule('ProseFoo'), project('ProseFoo')]
     expect(winner([...others, content('Foo')])).toBe('foo=/app/components/content/Foo.vue')
