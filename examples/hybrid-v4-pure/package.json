@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@nuxt/content": "workspace:*",
-    "comark-content": "https://pkg.pr.new/comark-content@2a23b77",
+    "comark-content": "https://pkg.pr.new/comark-content@ccfcf1b",
     "nuxt": "^4.7.1"
   }
 }
