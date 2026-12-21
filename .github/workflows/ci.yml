@@ -4,13 +4,8 @@ on:
   push:
     branches:
       - main
-      - feat/*
-      - fix/*
       - v4
   pull_request:
-    branches:
-      - main
-      - v4
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
