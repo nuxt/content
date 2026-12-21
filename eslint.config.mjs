@@ -5,7 +5,7 @@ import { createConfigForNuxt } from '@nuxt/eslint-config/flat'
 const layers = {
   v3: { regex: '(^|/)v3(/|$)', message: 'Only `src/module.ts`, `src/build/v3.ts` and `src/runtime/v3` know the v3 compatibility layer.' },
   build: { regex: '^(\\.\\./)+(build/|module$|types$)', message: 'Runtime files are shipped on their own: they can\'t import build-time code.' },
-  runtime: { regex: 'runtime/(app|server|utils)/', message: 'Build-time code only imports `src/runtime/shared`, and resolves other runtime files by path.' },
+  runtime: { regex: 'runtime/(app|server|utils|sources|database|plugins)/', message: 'Build-time code only imports `src/runtime/shared`, and resolves other runtime files by path.' },
   app: { regex: '^(\\.\\./)+app/', message: 'Server files can\'t import app files: share code through `shared`.' },
   server: { regex: '^(\\.\\./)+server/|^#content/server', message: 'App files can\'t import server files: share code through `shared`.' },
   framework: { regex: '^(#app|#imports|#content/|@nuxt/|nuxt|@vue/|vue|h3|nitro)', message: '`shared` and `utils` are plain TypeScript: no Nuxt, Vue or Nitro.' },
