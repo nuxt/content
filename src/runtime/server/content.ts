@@ -42,21 +42,17 @@ function snapshotLoaders(name: string) {
   // `useStorage` is imported explicitly, since Nitro doesn't auto-import in an installed module,
   // and dynamically, since this file is also loaded in the module process, without Nitro's runtime.
   // `#content/storage` is the host Nitro's own: `#imports` or `nitropack` would put Nuxt 5's Nitro v2 compatibility layer on this file.
-  const storage = async () => {
+  const load = (kind: 'snapshot' | 'manifest') => async (ref?: string) => {
+    if (import.meta.prerender) return null
     const { useStorage } = await import('#content/storage')
-    return useStorage('assets:content')
+    const artifact = await useStorage('assets:content').getItem(`${name}/${kind}.json`) as CacheArtifact | null
+    // Build assets are keyed by name alone, so a pinned read needs an explicit match.
+    return ref && artifact?.ref !== ref ? null : artifact
   }
   return {
-    loadSnapshot: async () => {
-      if (import.meta.prerender) return null
-      return (await storage()).getItem(`${name}/snapshot.json`) as Promise<CacheArtifact | null>
-    },
-    loadManifest: async () => {
-      if (import.meta.prerender) return null
-      // Per-instance manifest: the merged hub manifest lists other instances'
-      // items too, which hides this instance's documents once applied.
-      return (await storage()).getItem(`${name}/manifest.json`) as Promise<CacheArtifact | null>
-    },
+    loadSnapshot: load('snapshot'),
+    // The merged hub manifest would hide this instance's documents.
+    loadManifest: load('manifest'),
   }
 }
 
