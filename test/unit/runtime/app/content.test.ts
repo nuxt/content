@@ -11,16 +11,17 @@ vi.mock('#imports', () => ({ $fetch, tryUseNuxtApp, useRequestFetch }))
 afterEach(() => vi.resetAllMocks())
 
 it.each([
+  ['', '/get/guide'],
   ['/', '/get/guide'],
   ['/preview/42', '/preview/42/get/guide'],
-])('reads from %s instead of the browser snapshot', async (basePath, url) => {
+])('reads from %j instead of the browser snapshot', async (basePath, url) => {
   const content = createNuxtContent({ basePath })
   await content.get('/guide')
   expect($fetch).toHaveBeenCalledWith(url, expect.anything())
 })
 
-it('uses the current SSR request on each read', async () => {
-  const preview = createNuxtContent({ basePath: '/preview/42' })
+it.each(['', '/', '/preview/42'])('uses the current SSR request on each read from %j', async (basePath) => {
+  const preview = createNuxtContent({ basePath })
   tryUseNuxtApp.mockReturnValue({ ssrContext: {} })
   for (const session of ['alice', 'bob']) {
     useRequestFetch.mockReturnValue(vi.fn().mockResolvedValue(session))

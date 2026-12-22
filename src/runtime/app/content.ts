@@ -25,7 +25,7 @@ export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentC
       basePath,
       fetch(url, init) {
         // The client drops the leading slash when joining a root endpoint.
-        if (basePath === '/' && !url.startsWith('/')) url = `/${url}`
+        if ((basePath === '' || basePath === '/') && !url.startsWith('/')) url = `/${url}`
         // A module-level client can serve multiple SSR requests.
         const fetch = /^\/(?![/\\\s])/.test(url) && tryUseNuxtApp()?.ssrContext ? useRequestFetch() : $fetch
         return fetch(url, init)
