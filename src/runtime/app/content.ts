@@ -48,7 +48,20 @@ export function createContentFromSnapshot(names: string[], plugins?: ContentPlug
   // A push between separate manifest and snapshot requests could mix commits.
   const create = (name: string) => createContent(name, { source: snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`), plugins })
   if (names.length === 1) {
-    return create(names[0]!) as unknown as ContentClient
+    const instance = create(names[0]!)
+    const navigation = instance.navigation.bind(instance)
+    // Keep instance plugins and match the single-source HTTP handler's name filter.
+    return Object.assign(instance, {
+      from(name: string) {
+        if (name !== instance.name) throw new Error(`Unknown instance "${name}".`)
+        return instance
+      },
+      async navigation(filter?: string | string[]) {
+        if (!filter?.length) return navigation()
+        const sources = typeof filter === 'string' ? [filter] : filter
+        return sources.includes(instance.name) ? navigation() : []
+      },
+    }) as unknown as ContentClient
   }
   return createContentHub(names.map(create), { basePath: CONTENT_BASE_PATH }) as unknown as ContentClient
 }

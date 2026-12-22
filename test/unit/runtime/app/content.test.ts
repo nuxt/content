@@ -1,5 +1,6 @@
+import { createContent } from 'comark-content'
 import { afterEach, expect, it, vi } from 'vitest'
-import { createNuxtContent } from '../../../../src/runtime/app/content'
+import { createContentFromSnapshot, createNuxtContent } from '../../../../src/runtime/app/content'
 
 const { $fetch, tryUseNuxtApp, useRequestFetch } = vi.hoisted(() => ({
   $fetch: vi.fn(),
@@ -33,4 +34,28 @@ it.each(['https://example.org', '//example.org'])('does not forward SSR headers 
   tryUseNuxtApp.mockReturnValue({ ssrContext: {} })
   await createNuxtContent({ basePath }).get('/guide')
   expect($fetch).toHaveBeenCalledWith(`${basePath}/get/guide`, expect.anything())
+})
+
+it('binds a single browser snapshot by name', () => {
+  const content = createContentFromSnapshot(['docs'])
+  expect(content.from('docs').name).toBe('docs')
+  expect(() => content.from('blog')).toThrow(/blog/)
+})
+
+it('skips a single snapshot excluded by the navigation filter', async ({ onTestFinished }) => {
+  const docs = createContent('docs', {
+    source: { keys: () => ['guide.md'], getItem: () => '# Guide', getItemRaw: () => null },
+  })
+  const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json(await docs.snapshot()))
+  onTestFinished(() => fetch.mockRestore())
+  const content = createContentFromSnapshot(['docs'])
+  expect(await content.navigation(['blog'])).toEqual([])
+  expect(await content.navigation('other-docs')).toEqual([])
+  expect(fetch).not.toHaveBeenCalled()
+  const tree = await content.from('docs').navigation()
+  expect(tree).toMatchObject([{ path: '/guide' }])
+  expect(await content.navigation(['blog', 'docs'])).toEqual(tree)
+  expect(await content.navigation('')).toEqual(tree)
+  expect(await content.navigation()).toEqual(tree)
+  expect(fetch).toHaveBeenCalledTimes(1)
 })
