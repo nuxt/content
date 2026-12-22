@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { JsonSchema } from 'comark-content'
+import type { JsonSchema } from '@nuxt/content'
 import { createNuxtContent } from '@nuxt/content/server'
-import fs from 'comark-content/sources/fs'
-import json from 'comark-content/plugins/json'
-import yaml from 'comark-content/plugins/yaml'
+import fs from '@nuxt/content/sources/fs'
+import json from '@nuxt/content/plugins/json'
+import yaml from '@nuxt/content/plugins/yaml'
 
 const cwd = import.meta.rootDir
 

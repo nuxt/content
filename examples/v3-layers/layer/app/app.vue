@@ -56,7 +56,7 @@
 </template>
 
 <script setup lang="ts">
-import type { NavigationItem } from 'comark-content'
+import type { NavigationItem } from '@nuxt/content'
 
 const { locale, locales } = useI18n()
 const localePath = useLocalePath()

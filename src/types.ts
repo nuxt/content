@@ -1,8 +1,32 @@
 import type { HighlightOptions } from './build/highlight'
 import type { AnchorLinksOptions } from './build/anchor-links'
 import type { TocOptions } from './build/toc'
+import type { ComarkContent } from 'comark-content'
 
 export type { HighlightOptions, TocOptions }
+
+// An alias, not `export { ComarkContent as ContentInstance }`: the generated `types.d.mts` drops renames.
+export type ContentInstance<TMeta = Record<string, unknown>, Name extends string = string> = ComarkContent<TMeta, Name>
+
+export type {
+  ContentFile,
+  ContentFileMeta,
+  ContentListFile,
+  ContentPlugin,
+  ContentPluginContext,
+  ContentClient,
+  ContentHooks,
+  NavigationItem,
+  Manifest,
+  Source,
+  ContentSource,
+  ParsedSource,
+  CacheOptions,
+  CacheDriver,
+  JsonSchema,
+  SearchOptions,
+  SearchResult,
+} from 'comark-content'
 
 // Module options TypeScript interface definition
 export interface ModuleOptions {

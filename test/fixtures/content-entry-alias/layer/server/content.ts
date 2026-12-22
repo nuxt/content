@@ -1,5 +1,5 @@
 import { createNuxtContent } from '@nuxt/content/server'
-import fs from 'comark-content/sources/fs'
+import fs from '@nuxt/content/sources/fs'
 import { dirs } from '#layer/dirs'
 
 export const content = createNuxtContent({

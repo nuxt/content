@@ -1,5 +1,5 @@
 import { createNuxtContent } from '@nuxt/content/app'
-import type { ContentPlugin } from 'comark-content'
+import type { ContentPlugin } from '@nuxt/content'
 
 // Shadowed by the project's `app/content.ts`.
 const layer: ContentPlugin = {
