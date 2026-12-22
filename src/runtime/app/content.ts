@@ -4,19 +4,34 @@ import { createContentClient } from 'comark-content/client'
 import snapshot from 'comark-content/sources/snapshot'
 import type { ContentPlugin } from 'comark-content'
 // Imported explicitly: Nuxt doesn't auto-import into `node_modules`.
-import { $fetch } from '#imports'
+import { $fetch, tryUseNuxtApp, useRequestFetch } from '#imports'
 import { CONTENT_BASE_PATH } from '../shared/constants'
 
 export interface NuxtAppContentOptions {
+  /** Read from this endpoint on both server and client, bypassing browser snapshots and their plugins. */
+  basePath?: string
   /** Plugins of the browser instance, created from the prerendered snapshot. Every instance of a hub gets them. */
   plugins?: ContentPlugin<any>[]
 }
 
 /**
  * Create the `content` the app reads, in `app/content.ts`, for `compatibilityVersion: 4`.
- * In the browser it reads its own instances, hydrated from the prerendered snapshots, instead of reading through the server.
+ * By default, the browser reads from prerendered snapshots.
  */
 export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentClient {
+  const { basePath } = options
+  if (basePath !== undefined) {
+    return createContentClient({
+      basePath,
+      fetch(url, init) {
+        // The client drops the leading slash when joining a root endpoint.
+        if (basePath === '/' && !url.startsWith('/')) url = `/${url}`
+        // A module-level client can serve multiple SSR requests.
+        const fetch = /^\/(?![/\\\s])/.test(url) && tryUseNuxtApp()?.ssrContext ? useRequestFetch() : $fetch
+        return fetch(url, init)
+      },
+    })
+  }
   if (import.meta.server) {
     return createContentClient({ basePath: CONTENT_BASE_PATH, fetch: $fetch })
   }

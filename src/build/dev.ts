@@ -14,7 +14,8 @@ export async function setupDev(nuxt: Nuxt, content: ContentSurface, options: { w
   if (!nuxt.options.dev) return
 
   // The portable `nuxt` variant receives a web-standard event, so this works on h3 v1 and v2 alike.
-  addDevServerHandler({ route: `${DEV_BASE_PATH}/`, handler: { nuxt: event => content.handler(event.req) } })
+  // Kit also registers `DEV_BASE_PATH` on Nitro 2, which matches it as a prefix.
+  addDevServerHandler({ route: `${DEV_BASE_PATH}/**`, handler: { nuxt: event => content.handler(event.req) } })
 
   // HMR rides on the content watcher, so `watch: false` disables both.
   if (!options.watch) return

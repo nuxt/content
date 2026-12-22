@@ -10,7 +10,8 @@ import { unversionedRoute } from './snapshots'
 export function setupMedia(nuxt: Nuxt, content: ContentSurface, handlerPath: string) {
   if (nuxt.options.dev) {
     addDevServerHandler({
-      route: '/',
+      // Without a route, Nitro 2 mounts it on `/` as a prefix, and Nitro 3 as middleware: a route would be an exact match there.
+      middleware: true,
       handler: { nuxt: event => mediaResponse(content, event.req.method, event.url.pathname) },
     })
   }

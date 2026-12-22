@@ -6,7 +6,7 @@ import type { Component as NuxtComponent, Nuxt } from 'nuxt/schema'
 import type { ContentReader } from './content'
 
 const COMPONENT_FILE_RE = /\.(?:vue|ts)$/
-const LAZY_COMPONENT_FILE_RE = /\.lazy\.(?:vue|ts)$/
+export const LAZY_COMPONENT_FILE_RE = /\.lazy\.(?:vue|ts)$/
 const PROSE_RE = /^Prose(?=[A-Z])/
 /**
  * Tag name in documents -> Nuxt component name.
@@ -104,6 +104,7 @@ async function collectUsedComponents(readContent: ContentReader): Promise<Set<st
  * - for `<layer srcDir>/components/content/**`, named by their path relative to that directory
  *   (`content/foo/bar.vue` is `FooBar`, used as `::foo-bar`), a static import, except
  *   `*.lazy.(vue|ts)` files, which become async components and are code-split.
+ *   Files with a registered `contentName` load lazily under either name used in documents.
  * - for `Prose*` components from the project or a module, a static import: they render the
  *   markdown elements of every document.
  * - for other project and module components (e.g. `components/Counter.vue`, Nuxt UI's `UButton`),
@@ -124,11 +125,12 @@ async function collectUsedComponents(readContent: ContentReader): Promise<Set<st
  */
 export function componentsTemplate(components: NuxtComponent[], srcDirs: string[], usedComponents?: Set<string>) {
   const contentDirs = srcDirs.map(dir => join(dir, 'components/content/'))
+  const usedTags = usedComponents && new Set(Array.from(usedComponents, name => kebabCase(name)))
   // Winner per tag, keyed by the name without the `Prose` prefix. Candidates of the same rank
   // keep the first one: a component can be registered twice (client and server) or by several layers.
   const winners = new Map<string, Candidate>()
   const consider = (candidate: Candidate) => {
-    const key = candidate.name.replace(PROSE_RE, '')
+    const key = kebabCase(candidate.name.replace(PROSE_RE, ''))
     const current = winners.get(key)
     if (!current || candidate.rank < current.rank) winners.set(key, candidate)
   }
@@ -141,8 +143,13 @@ export function componentsTemplate(components: NuxtComponent[], srcDirs: string[
     if (contentDir) {
       const relativePath = component.filePath.slice(contentDir.length)
       const lazy = LAZY_COMPONENT_FILE_RE.test(relativePath)
-      const name = toComponentName(relativePath.replace(lazy ? LAZY_COMPONENT_FILE_RE : COMPONENT_FILE_RE, ''))
-      if (name) consider({ name, rank: PROSE_RE.test(name) ? Rank.ContentProse : Rank.Content, component, lazy })
+      const pathName = toComponentName(relativePath.replace(lazy ? LAZY_COMPONENT_FILE_RE : COMPONENT_FILE_RE, ''))
+      const contentName = component.meta?.contentName
+      const registered = typeof contentName === 'string'
+      for (const name of registered ? [contentName, pathName] : [pathName]) {
+        if (!name || (registered && usedTags && !usedTags.has(kebabCase(name)))) continue
+        consider({ name, rank: PROSE_RE.test(name) ? Rank.ContentProse : Rank.Content, component, lazy: registered || lazy })
+      }
       continue
     }
 
@@ -188,7 +195,7 @@ export function componentsTemplate(components: NuxtComponent[], srcDirs: string[
         : `import { ${component.export} as ${name} } from ${path}`)
       value = `__wrap(${name})`
     }
-    entries.push(`  ${JSON.stringify(kebabCase(key))}: ${value},`)
+    entries.push(`  ${JSON.stringify(key)}: ${value},`)
   }
 
   return [

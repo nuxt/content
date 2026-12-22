@@ -1,10 +1,26 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
-import { setup, $fetch } from '@nuxt/test-utils/e2e'
+import { setup, $fetch, useTestContext } from '@nuxt/test-utils/e2e'
 
 describe('content components', async () => {
   await setup({
     rootDir: fileURLToPath(new URL('../fixtures/components', import.meta.url)),
+  })
+
+  it('exports content components without path prefixes from the app and its layers', async () => {
+    const html = await $fetch<string>('/examples')
+    expect(html.match(/<span>Modal example<\/span>/g)).toHaveLength(2)
+    expect(html).toContain('class="bundled-component"')
+  })
+
+  it('only adds components used in Markdown to the lazy component map', () => {
+    const template = readFileSync(join(useTestContext().nuxt!.options.buildDir, 'content/components.mjs'), 'utf8')
+    expect(template).toContain('"test-bundled": defineAsyncComponent(() => import(')
+    expect(template).toContain('"test-chunked": defineAsyncComponent(() => import(')
+    expect(template).not.toContain('ModalExample.vue')
+    expect(template).not.toContain('helpers.ts')
   })
 
   const findLink = (html: string, label: string) => {
@@ -50,8 +66,13 @@ describe('content components', async () => {
     expect(markdown).toContain('[Nofollow link](https://nofollow.dev){rel="nofollow"}')
   })
 
-  it('renders a bundled component from `components/content`', async () => {
+  it('prefers app content over regular and layer components with the same name', async () => {
     expect(await $fetch<string>('/')).toContain('<div class="bundled-component">')
+  })
+
+  it('renders an acronym by both its registered name and nested path', async () => {
+    const html = await $fetch<string>('/')
+    expect(html.match(/<span>My UI<\/span>/g)).toHaveLength(2)
   })
 
   it('renders a lazy component from `components/content/*.lazy.vue`', async () => {

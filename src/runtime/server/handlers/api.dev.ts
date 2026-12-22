@@ -8,9 +8,8 @@ export default defineEventHandler(async (event) => {
   if (optionsString) {
     const options = JSON.parse(optionsString)
     if (options.baseURL) {
-      return $fetch(`${DEV_BASE_PATH}${event.url.pathname}${event.url.search}`, {
-        baseURL: options.baseURL,
-      })
+      // Nitro 3 has no global `$fetch`.
+      return fetch(new URL(`${DEV_BASE_PATH}${event.url.pathname}${event.url.search}`, options.baseURL))
     }
   }
 
