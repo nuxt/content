@@ -35,6 +35,7 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
       // Nuxt 4 proxies the API to the module's own instance under its dev base path.
       const manifest = await fetch(`http://localhost:${port}/__nuxt_content/manifest.json`, { signal: AbortSignal.timeout(30_000) })
       expect(manifest.status).toBe(200)
+      expect(manifest.headers.get('content-type')).toContain('application/json')
       expect(await manifest.json()).toMatchObject({ name: 'manifest' })
       // NUXT_B9011: server code calls the global `$fetch`, which Nitro v3 doesn't provide.
       expect(output).not.toMatch(/NUXT_B90(0[123]|11)/)
