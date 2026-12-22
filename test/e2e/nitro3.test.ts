@@ -30,9 +30,12 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
     try {
       // The CLI answers 503 with a loading page until the app is ready.
       await expect.poll(() => fetch(`http://localhost:${port}/`).then(r => r.status !== 503, () => false), { timeout: 60_000, interval: 500 }).toBe(true)
-      expect(await (await fetch(`http://localhost:${port}/`)).text()).toContain('Hello')
+      // A deadline per request, so a stalled one still reaches `finally` and stops the server.
+      expect(await (await fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(30_000) })).text()).toContain('Hello')
       // Nuxt 4 proxies the API to the module's own instance under its dev base path.
-      expect((await fetch(`http://localhost:${port}/__nuxt_content/manifest.json`)).headers.get('content-type')).toContain('application/json')
+      const manifest = await fetch(`http://localhost:${port}/__nuxt_content/manifest.json`, { signal: AbortSignal.timeout(30_000) })
+      expect(manifest.status).toBe(200)
+      expect(await manifest.json()).toMatchObject({ name: 'manifest' })
       // NUXT_B9011: server code calls the global `$fetch`, which Nitro v3 doesn't provide.
       expect(output).not.toMatch(/NUXT_B90(0[123]|11)/)
     }
