@@ -41,6 +41,8 @@ export interface NuxtContentWorker {
   get: ContentClient['get']
   /** The documents of the given instances, the composable's by default, without their bodies. */
   list: ContentClient['list']
+  /** One navigation tree for the given instances, defaulting to the active ones. */
+  navigation: ContentClient['navigation']
 }
 
 /** Instances loaded or loading in the worker, shared by every `useNuxtContentWorker()`. */
@@ -59,12 +61,13 @@ const clientOptions = {
   plugins: [searchClient()],
 }
 const hub = createContentClient(clientOptions)
-const bound = new Map<string, typeof hub>()
+const bound = new Map<string, ReturnType<typeof hub.from>>()
 // Sends `?instance=<name>`, so a read only loads that instance.
-const client = (name: string) => bound.get(name) ?? bound.set(name, createContentClient(name, clientOptions)).get(name)!
+const client = (name: string) => bound.get(name) ?? bound.set(name, hub.from(name)).get(name)!
 
 /** Created on the first call, so a page that never reads it doesn't download the worker. */
-function start() {
+function start(paths?: NuxtContentWorkerBasePaths) {
+  if (paths) useBasePaths(paths)
   if (worker) return
   // Vite bundles the generated entry as its own chunk. A `#` alias would be read as a URL hash.
   const instance = new Worker(new URL('@nuxt/content/worker-entry', import.meta.url), { type: 'module', name: 'nuxt-content' })
@@ -135,9 +138,7 @@ export function useNuxtContentWorker(options: UseNuxtContentWorkerOptions = {}):
 
   function warmup() {
     if (import.meta.server) return Promise.resolve()
-    const next = paths()
-    if (next) useBasePaths(next)
-    start()
+    start(paths())
     started = true
     const loading = Promise.all(names().map(warmOne)).then(() => {})
     current = loading
@@ -193,5 +194,10 @@ export function useNuxtContentWorker(options: UseNuxtContentWorkerOptions = {}):
       ready()
       return hub.list(list ?? names())
     }) as ContentClient['list'],
+    navigation: async (instances = names()) => {
+      if (import.meta.server || !instances.length) return []
+      start(paths())
+      return hub.navigation(instances)
+    },
   }
 }

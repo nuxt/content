@@ -50,7 +50,13 @@ describe('a source following a branch, with a shared cache driver', async () => 
       changed: ['/', '/new'],
       removed: ['/old'],
       navigation: true,
-      tags: ['content:path:/', 'content:path:/new', 'content:path:/old', 'content:query', 'content:search', 'content:list', 'content:navigation'],
+      tags: [
+        'content:path:/', 'content:path:/new', 'content:path:/old',
+        'content:query', 'content:query:default',
+        'content:search', 'content:search:default',
+        'content:list', 'content:list:default',
+        'content:navigation', 'content:navigation:default',
+      ],
       urls: {
         purge: ['manifest.json', 'manifest/default.json', 'snapshot/default.json', 'navigation', 'get/', 'get/new', 'get/old'].map(path => `/__nuxt_content/${path}`),
         // No ISR or cache rule, so Nuxt extracts no payload to warm.

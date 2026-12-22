@@ -1,4 +1,4 @@
-import { comarkContent, contentHub, isParsedSource } from 'comark-content'
+import { createContent, createContentHub, isParsedSource } from 'comark-content'
 import type { AnyComarkContent, ContentSource, Manifest, ParsedSnapshot } from 'comark-content'
 import { createJiti } from 'jiti'
 import { instancesOf, isHub, type ContentSurface } from '../runtime/shared/instances'
@@ -34,7 +34,7 @@ function withoutSnapshot(source: ContentSource | undefined): ContentSource | und
 
 /** A copy of `content` reading its sources directly, with a fresh in-memory cache and every instance sharing the extra `plugins`. */
 export function cloneContent(content: ContentSurface, overrides: { basePath: string, plugins: NonNullable<AnyComarkContent['options']['plugins']> }): ContentSurface {
-  const clone = (instance: AnyComarkContent) => comarkContent(instance.name, {
+  const clone = (instance: AnyComarkContent) => createContent(instance.name, {
     ...instance.options,
     source: withoutSnapshot(instance.options.source),
     cache: undefined,
@@ -44,7 +44,7 @@ export function cloneContent(content: ContentSurface, overrides: { basePath: str
       ...overrides.plugins,
     ],
   })
-  return isHub(content) ? contentHub(content.instances.map(clone), { basePath: overrides.basePath }) : clone(content)
+  return isHub(content) ? createContentHub(content.instances.map(clone), { basePath: overrides.basePath }) : clone(content)
 }
 
 interface InstanceContent {
