@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { describe, it, expect } from 'vitest'
@@ -19,6 +19,26 @@ describe.each(['nuxt5', 'nuxt4-nitro3'])('%s', (fixture) => {
   it.skipIf(!existsSync(nuxtBin) && !process.env.CI).each(['prepare', 'build'])('%s runs without the Nitro v2 compatibility layer', async (command) => {
     const output = command === 'build' ? build ??= run('build') : run(command)
     expect(await output).not.toMatch(/NUXT_B900[123]/)
+  }, 120_000)
+
+  it.skipIf(!existsSync(nuxtBin) && !process.env.CI)('serves the page and the content API in dev', async () => {
+    const port = fixture === 'nuxt5' ? 3105 : 3106
+    const dev = spawn(process.execPath, [nuxtBin, 'dev', '--port', String(port)], { cwd: rootDir })
+    let output = ''
+    dev.stdout.on('data', data => output += data)
+    dev.stderr.on('data', data => output += data)
+    try {
+      // The CLI answers 503 with a loading page until the app is ready.
+      await expect.poll(() => fetch(`http://localhost:${port}/`).then(r => r.status !== 503, () => false), { timeout: 60_000, interval: 500 }).toBe(true)
+      expect(await (await fetch(`http://localhost:${port}/`)).text()).toContain('Hello')
+      // Nuxt 4 proxies the API to the module's own instance under its dev base path.
+      expect((await fetch(`http://localhost:${port}/__nuxt_content/manifest.json`)).headers.get('content-type')).toContain('application/json')
+      // NUXT_B9011: server code calls the global `$fetch`, which Nitro v3 doesn't provide.
+      expect(output).not.toMatch(/NUXT_B90(0[123]|11)/)
+    }
+    finally {
+      dev.kill()
+    }
   }, 120_000)
 
   it.skipIf(!existsSync(nuxtBin) && !process.env.CI)('tags a response with the content it read', async () => {
