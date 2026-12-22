@@ -39,6 +39,6 @@ describe('body', async () => {
     expect(html).toContain('footnote<sup class="footnote-ref"><a href="#fn-1" id="fnref-1">[1]</a></sup> and an emoji 🚀.')
     expect(html).toMatch(/<li id="fn-1">The footnote text\. <a href="#fnref-1"/)
     expect(html).not.toContain('^1')
-    expect(html).toContain('Title binding: Body.')
+    expect(html.replaceAll('<!--[-->', '').replaceAll('<!--]-->', '')).toContain('<p>Title binding: Body.</p>')
   })
 })
