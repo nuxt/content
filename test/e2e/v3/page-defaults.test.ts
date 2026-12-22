@@ -23,11 +23,11 @@ describe('v3 page defaults', async () => {
       description: 'The about page.',
       seo: { title: 'About us', description: 'Custom SEO description.', image: '/about.png' },
     })
-    // Only a leading `h1` is a title, and only the paragraph right after it a description.
+    // Without a leading h1, the filename supplies the title but there's no description.
     expect(pages['/no-heading']).toEqual({
-      title: '',
+      title: 'No Heading',
       description: '',
-      seo: { title: '', description: '' },
+      seo: { title: 'No Heading', description: '' },
     })
   })
 })

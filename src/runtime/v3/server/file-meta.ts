@@ -1,4 +1,5 @@
 import { defineContentPlugin } from 'comark-content'
+import { titleFromStem } from '../shared/navigation'
 import type { CollectionSource } from '../config/sources'
 
 /**
@@ -28,6 +29,10 @@ export default defineContentPlugin(() => ({
       delete file.meta.prefix
       if (prefixed?.collectionType) {
         file.meta.collectionType = prefixed.collectionType
+      }
+      // Queries and search need the fallback before indexing.
+      if (!file.data.title && file.meta.collectionType !== 'data' && (extension === '.md' || extension === '.markdown')) {
+        file.data.title = titleFromStem(stem)
       }
     })
   },
