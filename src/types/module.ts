@@ -204,6 +204,14 @@ export interface ModuleOptions {
 
   experimental?: {
     /**
+     * Persist collection dumps and their checksums in localStorage in production.
+     * Disabling this keeps the in-memory SQLite database available.
+     *
+     * @default true
+     */
+    clientDatabaseCache?: boolean
+
+    /**
      * Use Node.js native SQLite bindings instead of `better-sqlite3` if available
      * Node.js SQLite introduced in v22.5.0
      *
