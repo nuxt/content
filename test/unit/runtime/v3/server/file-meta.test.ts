@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { comarkContent } from 'comark-content'
+import { createContent } from 'comark-content'
 import titleDescription from 'comark/plugins/title-description'
 import sqlite from 'comark-content/database/sqlite-node'
 import sqlQuery from 'comark-content/plugins/sql-query'
@@ -13,7 +13,7 @@ it('indexes filename titles for search and keeps navigation overrides local to e
     'api.md': '---\ntitle: API reference\nnavigation:\n  title: Reference\n---\n# API',
   }
   const getItem = (key: string) => files[key]!
-  const content = comarkContent('docs' as string, {
+  const content = createContent('docs' as string, {
     source: { keys: () => Object.keys(files), getItem, getItemRaw: getItem },
     markdown: { plugins: [titleDescription()] },
     plugins: [fileMeta(), sqlQuery({ database: sqlite() })],
