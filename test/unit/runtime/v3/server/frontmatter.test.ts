@@ -1,4 +1,4 @@
-import { comarkContent } from 'comark-content'
+import { createContent } from 'comark-content'
 import yaml from 'comark-content/plugins/yaml'
 import { expect, it } from 'vitest'
 import fileMeta from '../../../../../src/runtime/v3/server/file-meta'
@@ -9,7 +9,7 @@ async function parse(frontmatter: string, extension = 'md') {
     getItem: () => extension === 'yml' ? frontmatter : `---\n${frontmatter}\n---\n# Page`,
     getItemRaw: () => null,
   }
-  const content = comarkContent('docs', { source, plugins: [yaml(), fileMeta()] })
+  const content = createContent('docs', { source, plugins: [yaml(), fileMeta()] })
   return (await content.list())[0]!.data
 }
 

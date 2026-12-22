@@ -31,13 +31,13 @@ describe('cache tags', async () => {
 
   it('tags each response with what it read, through sub-requests, local fetches, and error pages', { timeout: 30_000 }, async () => {
     const read = (path: string) => ['content', `content:path:${path}`, 'content:source:default']
-    const page = (path: string) => ['content', 'content:navigation', `content:path:${path}`, 'content:source:default']
+    const page = (path: string) => ['content', 'content:navigation:default', `content:path:${path}`, 'content:source:default']
     expect(await responses()).toEqual({
       '/': { status: 200, tags: page('/') },
       '/guide': { status: 200, tags: page('/guide') },
       '/guide/_payload.json': { status: 200, tags: page('/guide') },
       '/other': { status: 200, tags: page('/other') },
-      '/missing': { status: 404, tags: ['content', 'content:navigation', 'content:path:/missing'] },
+      '/missing': { status: 404, tags: page('/missing') },
       '/raw/guide': { status: 200, tags: read('/guide') },
       '/raw/other': { status: 200, tags: read('/other') },
       // A comma separates tags in a cache header.
@@ -54,7 +54,7 @@ describe('cache tags', async () => {
   it('purges exactly the responses that read a document whose body changed', { timeout: 30_000 }, async () => {
     const before = await responses()
     const { tags: purged } = await push('c2')
-    expect(purged.sort()).toEqual(['content:path:/_partial', 'content:path:/guide', 'content:query', 'content:search'])
+    expect(purged.sort()).toEqual(['content:path:/_partial', 'content:path:/guide', 'content:query', 'content:query:default', 'content:search', 'content:search:default'])
     expect(stale(before, purged)).toEqual(['/guide', '/guide/_payload.json', '/raw/guide', '/raw/a,b', '/md/guide', '/__nuxt_content/get/guide', '/all'])
   })
 
@@ -65,6 +65,7 @@ describe('cache tags', async () => {
     const { tags: purged } = await push('c3')
     expect(purged).toContain('content:path:/missing')
     expect(purged).toContain('content:navigation')
+    expect(purged).toContain('content:navigation:default')
     expect(stale(before, purged)).toEqual(['/', '/guide', '/guide/_payload.json', '/other', '/missing', '/raw/a,b', '/all'])
     expect((await fetch(`${server.url}/missing`)).status).toBe(200)
   })

@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { comarkContent } from 'comark-content'
+import { createContent } from 'comark-content'
 import markdownFields, { markdownField } from 'comark-content/plugins/markdown-fields'
 import fs from 'comark-content/sources/fs'
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
@@ -28,7 +28,7 @@ describe('setupTypes', () => {
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
     writeFileSync(join(dir, 'index.md'), '---\ntagline: Hello **world**\n---\n\n# Home\n')
 
-    const content = comarkContent('site', {
+    const content = createContent('site', {
       source: fs(dir, { schema: { type: 'object', properties: { tagline: markdownField() } } }),
       plugins: [markdownFields()],
     })
@@ -36,7 +36,7 @@ describe('setupTypes', () => {
 
     const types = await templates.get('content/types.d.ts')!()
     expect(types).not.toContain('generateSourceTypes failed')
-    expect(types).toContain(`'site': { data: SiteData; row: SiteRow }`)
+    expect(types).toContain(`'site': { data: SiteData; row: SiteRow; fields: { 'tagline': MarkdownDocument } }`)
     expect(types).toContain('tagline?: MarkdownDocument')
   })
 })

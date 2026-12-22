@@ -1,4 +1,4 @@
-import { comarkContent, contentHub } from 'comark-content/runtime'
+import { createContent, createContentHub } from 'comark-content/runtime'
 import snapshot from 'comark-content/sources/snapshot'
 import { serveContentWorker } from 'comark-content/worker'
 import type { ContentPlugin } from 'comark-content'
@@ -32,8 +32,8 @@ export function startNuxtContentWorker(options: NuxtContentWorkerOptions, names:
   const prerendered = `${baseURL.replace(/\/+$/, '')}${CONTENT_BASE_PATH}`
   // The first message carries the base paths.
   globalThis.addEventListener('message', ({ data }: MessageEvent<{ basePaths?: NuxtContentWorkerBasePaths }>) => {
-    serveContentWorker(contentHub(
-      names.map(name => comarkContent(name, {
+    serveContentWorker(createContentHub(
+      names.map(name => createContent(name, {
         source: snapshot(`${(data.basePaths?.[name] ?? prerendered).replace(/\/+$/, '')}/snapshot/${name}.json`),
         plugins: options.plugins,
       })),

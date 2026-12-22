@@ -1,4 +1,4 @@
-import { comarkContent, contentHub, type AnyComarkContent, type CacheArtifact, type ContentHub, type ContentOptions, type ContentSource } from 'comark-content'
+import { createContent, createContentHub, type AnyComarkContent, type CacheArtifact, type ContentHub, type ContentOptions, type ContentSource } from 'comark-content'
 import { withSnapshot } from 'comark-content/sources/snapshot'
 import type { ComarkPlugin, ParserOptions } from 'comark'
 import toc from 'comark/plugins/toc'
@@ -115,7 +115,7 @@ export function createNuxtContent({ name = 'default', source, ...options }: Nuxt
     throw new Error('createNuxtContent: pass `source`. Use `createNuxtContentHub()` for several instances.')
   }
 
-  return comarkContent(name, {
+  return createContent(name, {
     ...options,
     // The build reads its sources fresh into memory, without touching cached data.
     cache: import.meta.prerender ? undefined : options.cache,
@@ -127,5 +127,5 @@ export function createNuxtContent({ name = 'default', source, ...options }: Nuxt
 
 /** Serve named instances together at Nuxt Content's API path. */
 export function createNuxtContentHub<const T extends readonly AnyComarkContent[]>(instances: T): ContentHub<T> {
-  return contentHub(instances, { basePath: CONTENT_BASE_PATH })
+  return createContentHub(instances, { basePath: CONTENT_BASE_PATH })
 }

@@ -1,4 +1,4 @@
-import { comarkContent, contentHub } from 'comark-content/runtime'
+import { createContent, createContentHub } from 'comark-content/runtime'
 import type { ContentClient } from 'comark-content/client'
 import { createContentClient } from 'comark-content/client'
 import snapshot from 'comark-content/sources/snapshot'
@@ -25,7 +25,7 @@ export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentC
       basePath,
       fetch(url, init) {
         // The client drops the leading slash when joining a root endpoint.
-        if (basePath === '/' && !url.startsWith('/')) url = `/${url}`
+        if ((basePath === '' || basePath === '/') && !url.startsWith('/')) url = `/${url}`
         // A module-level client can serve multiple SSR requests.
         const fetch = /^\/(?![/\\\s])/.test(url) && tryUseNuxtApp()?.ssrContext ? useRequestFetch() : $fetch
         return fetch(url, init)
@@ -46,9 +46,22 @@ export function createNuxtContent(options: NuxtAppContentOptions = {}): ContentC
  */
 export function createContentFromSnapshot(names: string[], plugins?: ContentPlugin<any>[]): ContentClient {
   // A push between separate manifest and snapshot requests could mix commits.
-  const create = (name: string) => comarkContent(name, { source: snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`), plugins })
+  const create = (name: string) => createContent(name, { source: snapshot(`${CONTENT_BASE_PATH}/snapshot/${name}.json`), plugins })
   if (names.length === 1) {
-    return create(names[0]!) as unknown as ContentClient
+    const instance = create(names[0]!)
+    const navigation = instance.navigation.bind(instance)
+    // Keep instance plugins and match the single-source HTTP handler's name filter.
+    return Object.assign(instance, {
+      from(name: string) {
+        if (name !== instance.name) throw new Error(`Unknown instance "${name}".`)
+        return instance
+      },
+      async navigation(filter?: string | string[]) {
+        if (!filter?.length) return navigation()
+        const sources = typeof filter === 'string' ? [filter] : filter
+        return sources.includes(instance.name) ? navigation() : []
+      },
+    }) as unknown as ContentClient
   }
-  return contentHub(names.map(create), { basePath: CONTENT_BASE_PATH }) as unknown as ContentClient
+  return createContentHub(names.map(create), { basePath: CONTENT_BASE_PATH }) as unknown as ContentClient
 }
