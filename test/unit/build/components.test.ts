@@ -34,8 +34,39 @@ function winner(candidates: Component[], srcDirs = ['/app']) {
 }
 
 describe('componentsTemplate', () => {
+  it('keeps content overrides lazy and filters them by their registered name', () => {
+    const components = [
+      global('ProseModalExample'),
+      component('ModalExample', '/layer/components/content/examples/modal/ModalExample.vue', { meta: { contentName: 'ModalExample' } }),
+      component('Badge', '/app/components/content/Badge.ts', { meta: { contentName: 'Badge' } }),
+      component('CardLazy', '/app/components/content/examples/Card.lazy.vue', { meta: { contentName: 'Card' } }),
+      component('Helpers', '/app/components/content/helpers.ts', { meta: { contentName: 'Helpers' } }),
+      component('Unused', '/app/components/content/examples/Unused.vue', { meta: { contentName: 'Unused' } }),
+    ]
+    const dirs = ['/app', '/layer']
+    const template = componentsTemplate(components, dirs, new Set(['ModalExample', 'Badge', 'Card']))
+    expect(template).toContain('"modal-example": defineAsyncComponent(() => import("/layer/components/content/examples/modal/ModalExample.vue"))')
+    expect(template).toContain('"badge": defineAsyncComponent(() => import("/app/components/content/Badge.ts"))')
+    expect(template).toContain('"card": defineAsyncComponent(() => import("/app/components/content/examples/Card.lazy.vue"))')
+    expect(template).not.toContain('helpers.ts')
+    expect(template).not.toContain('Unused.vue')
+
+    const dev = componentsTemplate(components, dirs)
+    expect(dev).toContain('() => import("/app/components/content/helpers.ts")')
+    expect(dev).toContain('() => import("/app/components/content/examples/Unused.vue")')
+  })
+
   it('S1: picks a global `Foo` over module and project ones', () => {
     expect(winner([global('Foo'), fromModule('Foo'), project('Foo')])).toBe('global')
+  })
+
+  it('ranks acronym variants under a single Markdown tag', () => {
+    const template = componentsTemplate([
+      component('MyUI', '/app/components/content/MyUI.vue', { meta: { contentName: 'MyUI' } }),
+      project('MyUi'),
+    ], ['/app'], collectContentComponents([{ nodes: [['my-ui', {}]] }]))
+    expect(template).toContain('/content/MyUI.vue')
+    expect(template).not.toContain('/components/MyUi.vue')
   })
 
   it('S2: picks `components/content` over every other source', () => {
