@@ -1,7 +1,7 @@
 import { buildArtifact } from 'comark-content'
 import fs from 'comark-content/sources/fs'
 import { describe, expect, it, vi } from 'vitest'
-import { createNuxtContent } from '../../../../src/runtime/server/content'
+import { createNuxtContent, createRefRegistry } from '../../../../src/runtime/server/content'
 
 vi.mock('#content/highlight', () => ({ highlight: undefined }))
 const getItem = vi.fn()
@@ -10,6 +10,21 @@ vi.mock('#content/storage', () => ({ useStorage: () => ({ getItem }) }))
 it('directs v4 callers with a source map to createNuxtContentHub', () => {
   // @ts-expect-error Only the v3 compatibility layer accepts a source map.
   expect(() => createNuxtContent({ sources: { docs: fs('docs') } })).toThrow('createNuxtContentHub')
+})
+
+it('caches pinned instances per ref and disposes the evicted one', async () => {
+  const source = (page: string) => ({ keys: () => [`${page}.md`], getItem: () => '# Page', getItemRaw: () => null })
+  getItem.mockResolvedValue(null)
+  const refs = createRefRegistry(createNuxtContent({ name: 'docs', source: { ...source('main'), withRef: source } }), { max: 2 })
+
+  const a = refs.get('a')!
+  expect(Object.keys((await a.manifest()).items)).toEqual(['/a'])
+  const dispose = vi.spyOn(a, 'dispose')
+  expect(refs.get('a')).toBe(a)
+  refs.get('b')
+  refs.get('c')
+  expect(dispose).toHaveBeenCalledOnce()
+  expect(refs.get('a')).not.toBe(a)
 })
 
 describe.each(['manifest', 'snapshot'] as const)('prerendered %s', (kind) => {
