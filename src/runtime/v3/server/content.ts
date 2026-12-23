@@ -1,8 +1,9 @@
 import type { ContentSource } from 'comark-content'
-import { createNuxtContent as createContent, createNuxtContentHub } from '../../server/content'
+import { createNuxtContent as createContent, createNuxtContentHub, createRefRegistry } from '../../server/content'
 import { serverPlugins } from './content-plugins'
 
-export { createNuxtContentHub }
+export { createNuxtContentHub, createRefRegistry }
+export type { RefRegistryOptions } from '../../server/content'
 export type { ContentSurface } from '../../shared/instances'
 
 type SingleSource = Parameters<typeof createContent>[0]
