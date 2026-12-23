@@ -65,6 +65,7 @@ export function applyExtraFields(items: NavigationItem[], rows: ContentListFile[
 export function titleFromStem(stem?: string): string {
   if (!stem) return ''
   const basename = stem.split('/').pop() ?? stem
+  if (basename === '.navigation') return ''
   return refineUrlPart(basename)
     .split(/[\s-]+/)
     .filter(Boolean)
@@ -76,9 +77,14 @@ function withNavigationData(row: ContentListFile): ContentListFile {
   const data = { ...row.data } as Record<string, unknown>
   // A boolean column coerces `navigation: false` to integer 0, which no longer hides the page.
   if (data.navigation === 0) data.navigation = false
+  // SQL fills missing navigation fields with null, which would override the page's own fields.
+  if (isObject(data.navigation)) {
+    data.navigation = Object.fromEntries(Object.entries(data.navigation).filter(([, value]) => value != null))
+  }
   if (!data.title) {
     const title = titleFromStem(row.meta?.stem)
     if (title) data.title = title
+    else delete data.title
   }
   return { ...row, data }
 }

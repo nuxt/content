@@ -20,6 +20,21 @@ function row(partial: { path: string, stem: string, data?: Record<string, unknow
 }
 
 describe('navigationItems', () => {
+  it('ignores null SQL navigation columns while keeping real overrides', async () => {
+    const indexed = row({ path: '/install', stem: 'install', data: { title: 'Install', navigation: { title: null, icon: 'x' } } })
+    const items = await navigationItems({}, 'docs', [indexed])
+    const tree = await generateNavigation(items)
+    expect(applyExtraFields(tree, items, ['title'])[0]).toMatchObject({ title: 'Install', icon: 'x' })
+  })
+
+  it('lets the directory supply the title for an untitled .navigation.yml', async () => {
+    const items = await navigationItems({}, 'docs', [
+      row({ path: '/guide/.navigation', stem: 'guide/.navigation', data: { icon: 'x' } }),
+      row({ path: '/guide/start', stem: 'guide/start' }),
+    ])
+    expect((await generateNavigation(items))[0]).toMatchObject({ title: 'Guide', icon: 'x' })
+  })
+
   it('keeps a navigation title the SQL index dropped', async () => {
     // Index wrote `data.navigation.title` but the schema only has `data.navigation`.
     const indexed = row({ path: '/install', stem: 'install', data: { title: 'Install', navigation: null } })
