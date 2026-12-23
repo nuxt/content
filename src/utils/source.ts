@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises'
-import { createReadStream } from 'node:fs'
 import { join, normalize } from 'pathe'
 import { withLeadingSlash, withoutTrailingSlash } from 'ufo'
 import { glob } from 'tinyglobby'
@@ -62,7 +61,10 @@ export function defineLocalSource(source: CollectionSource | ResolvedCollectionS
 
 export function defineGitSource(source: CollectionSource): ResolvedCollectionSource {
   const resolvedSource = defineLocalSource(source)
-  resolvedSource.prepare = async ({ rootDir }) => {
+  const prepareLocalSource = resolvedSource.prepare
+  resolvedSource.prepare = async (opts) => {
+    const { rootDir } = opts
+    await prepareLocalSource?.(opts)
     if (typeof (source.repository) === 'string') {
       const repository = source?.repository && gitUrlParse(source.repository)
       if (repository) {
@@ -122,10 +124,22 @@ export function defineGitSource(source: CollectionSource): ResolvedCollectionSou
 export function defineCSVSource(source: CollectionSource): ResolvedCollectionSource {
   const { fixed } = parseSourceBase(source)
 
+  let delimiter: string | undefined
+
+  // `getItem` reads the file for each row, split it only when it has changed
+  let split = { content: '', rows: [] as string[] }
+  const getRows = (content: string) => {
+    if (content !== split.content) {
+      split = { content, rows: splitCSVRows(content, delimiter) }
+    }
+    return split.rows
+  }
+
   const resolvedSource: ResolvedCollectionSource = {
     _resolved: true,
     prefix: withoutTrailingSlash(withLeadingSlash(fixed)),
-    prepare: async ({ rootDir }) => {
+    prepare: async ({ rootDir, csvDelimiter }) => {
+      delimiter = csvDelimiter
       resolvedSource.cwd = source.cwd
         ? String(normalize(source.cwd)).replace(/^~~\//, rootDir)
         : join(rootDir, 'content')
@@ -138,30 +152,9 @@ export function defineCSVSource(source: CollectionSource): ResolvedCollectionSou
         return keys
       }
 
-      return new Promise((resolve) => {
-        const csvKeys: string[] = []
-        let count = 0
-        let lastByteWasNewline = true
-        createReadStream(join(resolvedSource.cwd, fixed, keys[0]!))
-          .on('data', function (chunk) {
-            for (let i = 0; i < chunk.length; i += 1) {
-              if (chunk[i] == 10) {
-                if (count > 0) { // count === 0 is CSV header row and should not be included
-                  csvKeys.push(`${keys[0]}#${count}`)
-                }
-                count += 1
-              }
-              lastByteWasNewline = chunk[i] == 10
-            }
-          })
-          .on('end', () => {
-            // If file doesn't end with newline and we have at least one data row, add the last row
-            if (!lastByteWasNewline && count > 0) {
-              csvKeys.push(`${keys[0]}#${count}`)
-            }
-            resolve(csvKeys)
-          })
-      })
+      const content = await readFile(join(resolvedSource.cwd, fixed, keys[0]!), 'utf8')
+      // The first row is the header and should not be included
+      return getRows(content).slice(1).map((_, index) => `${keys[0]}#${index + 1}`)
     },
     getItem: async (key) => {
       const [csvKey, csvIndex] = key.split('#')
@@ -169,8 +162,8 @@ export function defineCSVSource(source: CollectionSource): ResolvedCollectionSou
       const content = await readFile(fullPath, 'utf8')
 
       if (key.includes('#')) {
-        const lines = content.split('\n')
-        return lines[0] + '\n' + lines[+(csvIndex || 0)]!
+        const rows = getRows(content)
+        return rows[0] + '\n' + rows[+(csvIndex || 0)]!
       }
 
       return content
@@ -180,6 +173,49 @@ export function defineCSVSource(source: CollectionSource): ResolvedCollectionSou
     cwd: '',
   }
   return resolvedSource
+}
+
+/**
+ * Split CSV content into rows. Line breaks inside quoted fields are part of the row.
+ * The delimiter must be the one that the CSV transformer uses.
+ */
+function splitCSVRows(content: string, delimiter?: string): string[] {
+  const delimiterChar = (delimiter || ',').charAt(0)
+  const rows: string[] = []
+  let row = ''
+  let quoted = false
+
+  for (const line of content.replace(/^\uFEFF/, '').split('\n')) {
+    row = quoted ? `${row}\n${line}` : line
+
+    let closingQuote = -1
+    for (let i = line.indexOf('"'); i !== -1; i = line.indexOf('"', i + 1)) {
+      if (quoted) {
+        quoted = false
+        closingQuote = i
+      }
+      else {
+        // A quote opens a field at its start, or continues it when the quote is escaped (`""`)
+        quoted = i === 0 || closingQuote === i - 1 || line[i - 1] === delimiterChar
+      }
+    }
+
+    if (!quoted) {
+      rows.push(row)
+    }
+  }
+
+  // Keep the rest of the file when a quoted field is never closed
+  if (quoted) {
+    rows.push(row)
+  }
+
+  // A line break at the end of the file does not start a new row
+  if (rows[rows.length - 1] === '') {
+    rows.pop()
+  }
+
+  return rows
 }
 
 export function parseSourceBase(source: CollectionSource) {

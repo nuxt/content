@@ -355,7 +355,8 @@ async function processCollectionItems(nuxt: Nuxt, collections: ResolvedCollectio
         // @ts-expect-error - `__rootDir` is a private property to store the layer's cwd
         const rootDir = (source.repository ? options._remoteSourceRootDir : collection.__rootDir)
           || nuxt.options.rootDir
-        await source.prepare({ rootDir })
+        const csvDelimiter = (options.build?.csv || undefined)?.delimiter
+        await source.prepare({ rootDir, csvDelimiter })
       }
 
       const { fixed } = parseSourceBase(source)

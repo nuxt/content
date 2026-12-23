@@ -48,7 +48,7 @@ export type CollectionSource = {
 
 export interface ResolvedCollectionSource extends CollectionSource {
   _resolved: true
-  prepare?: (opts: { rootDir: string }) => Promise<void>
+  prepare?: (opts: { rootDir: string, csvDelimiter?: string }) => Promise<void>
   getKeys?: () => Promise<string[]>
   getItem?: (path: string) => Promise<string>
   cwd: string
