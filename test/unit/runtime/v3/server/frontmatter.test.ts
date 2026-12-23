@@ -29,6 +29,52 @@ it('normalizes numeric segments like MDC', async () => {
   expect(data.items).toEqual([{ title: 'First' }, { title: 'Second' }])
 })
 
+it('keeps distinct numeric field names at the root', async () => {
+  const data = await parse('"01": first\n"1": second\nnavigation.icon: x')
+  expect(data).toMatchObject({ '01': 'first', '1': 'second', 'navigation': { icon: 'x' } })
+})
+
+it('keeps explicit YAML mappings and lists when expanding dotted keys', async () => {
+  const data = await parse(`settings:
+  "0": first
+  "01": second
+  length: label
+items.length: 3
+items:
+  - title: First`)
+  expect(data.settings).toEqual({ '0': 'first', '01': 'second', 'length': 'label' })
+  expect(Array.isArray(data.items)).toBe(true)
+  expect(data.items.length).toBe(3)
+  expect(data.items[0].title).toBe('First')
+})
+
+it('only charges gaps that survive in the document', async () => {
+  const data = await parse(`a.10235e-1: x
+b.items.1000: x
+b: false
+c.100: y
+c.0: z
+d.925: last`)
+  expect(data.b).toBe(false)
+  expect(data.c[100]).toBe('y')
+  expect(data.d[925]).toBe('last')
+})
+
+it('resolves duplicate paths before expanding children', async () => {
+  const data = await parse(`navigation:
+  badge: false
+navigation.badge.label: New
+navigation.badge: {}`)
+  expect(data.navigation.badge).toEqual({ label: 'New' })
+})
+
+it('counts explicit array lengths against the same gap budget as indices', async () => {
+  const data = await parse('items.0: a\nitems.length: 5\nother.1021: ignored\nother.0: b\nother.length: -1')
+  expect(data.items.length).toBe(5)
+  expect(data.items[0]).toBe('a')
+  expect(data.other).toEqual(['b'])
+})
+
 it('bounds sparse writes before serializing frontmatter', () => {
   const data = expandFrontmatter({
     'items.1e9.title': 'ignored',
