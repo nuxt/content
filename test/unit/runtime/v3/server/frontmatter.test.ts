@@ -139,11 +139,19 @@ it('protects authored lists reached through equivalent numeric paths', async () 
 it('recognizes nested lists before expanding equivalent numeric paths', async () => {
   const data = await parse(`rows.00.length: 3
 rows: [[first, second]]
+groups.0.tags.length: 3
+groups.00.tags: [first, second]
+fields.name: Example
+fields.0.tags.length: 3
+fields.00.tags: [first, second]
 settings:
   "00": { label: Zero }
   "0": [first]`)
   expect(data.rows[0]).toEqual(['first', 'second', undefined])
   expect(data.rows[0]).toHaveLength(3)
+  expect(data.groups[0].tags).toStrictEqual(data.rows[0])
+  expect(data.fields['0'].tags).toEqual({ length: 3 })
+  expect(data.fields['00'].tags).toEqual(['first', 'second'])
   expect(data.settings).toEqual({ '00': { label: 'Zero' }, '0': ['first'] })
 })
 
