@@ -236,12 +236,13 @@ it('keeps literal constructor fields without allowing dotted traversal', () => {
 })
 
 it('preserves literal prototype fields without allowing dotted traversal', async () => {
-  const data = await parse(`prototype: draft
+  const data = await parse(`title: Example
+prototype: draft
 settings:
   prototype: { label: Preview }
 settings.prototype.extra: ignored
 navigation.prototype: ignored`)
-  expect(data).toEqual({ prototype: 'draft', settings: { prototype: { label: 'Preview' } } })
+  expect(data).toEqual({ title: 'Example', prototype: 'draft', settings: { prototype: { label: 'Preview' } } })
 })
 
 it('skips unsafe segments including terminal keys', async () => {
