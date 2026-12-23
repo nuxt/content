@@ -20,7 +20,7 @@ export default defineContentPlugin(() => ({
       if (!file) return
       const { stem, extension } = file.meta
       if (extension === '.md' || extension === '.markdown') {
-        file.data = expandFrontmatter(file.data)
+        file.data = expandFrontmatter(file.data, file.nodes)
       }
       // A merged collection keeps the first child's prefix, so ask it which child serves the file.
       const prefixed = source as CollectionSource | undefined

@@ -1,18 +1,43 @@
+import type { Node } from 'comark'
+
+const maxDepth = 128
+
 function isContainer(value: unknown): value is unknown[] | Record<string, unknown> {
   if (!value || typeof value !== 'object') return false
   const prototype = Object.getPrototypeOf(value)
   return Array.isArray(value) || prototype === Object.prototype || prototype === null
 }
 
-export function expandFrontmatter(data: Record<string, any>) {
+export function expandFrontmatter(data: Record<string, any>, nodes: Node[] = []) {
+  // JSON writes null for each hole. The page and all components share one limit.
+  const budget = { holes: 1024 }
+  const frontmatter = expandFields(data, budget)
+  // Comark's visit() prunes deep nodes, which would change the document body.
+  const stack = nodes.slice().reverse()
+  while (stack.length) {
+    const node = stack.pop()
+    if (!Array.isArray(node) || !node[0]) continue
+    const [, attrs, ...children] = node
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key.startsWith(':') && isContainer(value)) {
+        attrs[key] = expandFields({ value }, budget).value
+      }
+    }
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!)
+  }
+  return frontmatter
+}
+
+function expandFields(data: Record<string, any>, budget: { holes: number }) {
   // Like MDC, replace duplicate paths without moving them past their children.
   const leaves = new Map<string, any>()
   const containers = new Map<string, 'object' | number>()
 
-  function flatten(fields: Record<string, any>, prefix: string) {
+  function flatten(fields: Record<string, any>, prefix: string, depth = 0) {
     for (const [key, value] of Object.entries(fields)) {
       // Keep literal fields, but never follow constructor or prototype in dotted keys.
-      const parts = key.split('.')
+      const parts = key.split('.', maxDepth + 1)
+      if (depth + parts.length > maxDepth) continue
       if (parts.includes('__proto__')) continue
       if (parts.length > 1 && (parts.includes('constructor') || parts.includes('prototype'))) continue
       const path = prefix + key
@@ -29,7 +54,7 @@ export function expandFrontmatter(data: Record<string, any>) {
           while (Object.hasOwn(value, denseLength)) denseLength++
         }
         containers.set(path, Array.isArray(value) ? denseLength : 'object')
-        flatten(value, `${path}.`)
+        flatten(value, `${path}.`, depth + parts.length)
       }
     }
   }
@@ -38,8 +63,7 @@ export function expandFrontmatter(data: Record<string, any>) {
   const result: Record<string, any> = {}
   // Different numeric spellings can reach the same list.
   const authoredLengths = new WeakMap<unknown[], number>()
-  // JSON writes null for each hole, so limit extra slots across the whole document.
-  let remainingHoles = 1024
+  let remainingHoles = budget.holes
 
   function refund(value: unknown) {
     if (!isContainer(value)) return
@@ -52,6 +76,7 @@ export function expandFrontmatter(data: Record<string, any>) {
     const parts = key.split('.')
     let parent = result
     let prefix = ''
+    let literal = ''
     for (const [i, part] of parts.entries()) {
       const next = parts[i + 1]
       const list = Array.isArray(parent) ? parent : undefined
@@ -76,14 +101,21 @@ export function expandFrontmatter(data: Record<string, any>) {
         break
       }
       // YAML lists use canonical indices, but a dotted key can declare its own container.
-      prefix += list && containers.has(prefix + name) ? name : part
-      const container = containers.get(prefix)
+      prefix += name
+      literal += part
+      const declaration = containers.has(literal) ? literal : prefix
+      const container = containers.get(declaration)
       if (!Object.hasOwn(parent, name) || parent[name] === undefined) {
         // Duplicate paths can visit a later entry first. Authored slots aren't gaps.
-        if (typeof container === 'number') parent[name] = Array.from({ length: container })
+        if (typeof container === 'number') {
+          parent[name] = Array.from({ length: container })
+          // A replacement inherits the list type, not the discarded entries.
+          containers.set(declaration, 0)
+        }
         else parent[name] = container === undefined && Number.isInteger(Number(next)) ? [] : {}
       }
       prefix += '.'
+      literal += '.'
       if (!isContainer(parent[name])) break
       parent = parent[name]
       if (typeof container === 'number' && Array.isArray(parent)) {
@@ -91,5 +123,6 @@ export function expandFrontmatter(data: Record<string, any>) {
       }
     }
   }
+  budget.holes = remainingHoles
   return result
 }

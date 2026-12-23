@@ -1,3 +1,4 @@
+import components from 'comark/plugins/components'
 import { createContent } from 'comark-content'
 import yaml from 'comark-content/plugins/yaml'
 import { expect, it } from 'vitest'
@@ -13,6 +14,38 @@ async function parse(frontmatter: string, extension = 'md') {
   const content = createContent('docs', { source, plugins: [yaml(), fileMeta()] })
   return (await content.list())[0]!.data
 }
+
+it('expands component YAML only in v3, sharing the document gap limit', async () => {
+  const source = {
+    keys: () => ['page.md'],
+    getItem: () => `---
+items.1024: full
+---
+::component-code
+---
+props:
+  avatar.src: /avatar.png
+  tags.1: extra
+  constructor.prototype.bad: ignored
+---
+::`,
+    getItemRaw: () => null,
+  }
+  const markdown = { plugins: [components()] }
+  const native = createContent('native', { source, markdown })
+  const compat = createContent('compat', { source, markdown, plugins: [fileMeta()] })
+  expect((await native.get('/page'))?.nodes).toMatchObject([['component-code', { ':props': { 'avatar.src': '/avatar.png' } }]])
+  expect((await compat.get('/page'))?.nodes).toEqual([['component-code', { ':props': { avatar: { src: '/avatar.png' }, tags: [] } }]])
+})
+
+it('preserves list declarations under noncanonical indices', async () => {
+  const data = await parse('rows.00.tags: [first, second]\nrows: [{ title: Row }]\nrows.0.tags.length: 1')
+  expect(data.rows).toEqual([{ title: 'Row', tags: ['first', 'second'] }])
+})
+
+it('bounds deeply dotted paths before replacing their parent', () => {
+  expect(expandFrontmatter({ ['a.'.repeat(12000) + 'x']: 1, a: false })).toEqual({ a: false })
+})
 
 it('merges dotted and nested Markdown frontmatter in document order', async () => {
   const data = await parse(`navigation.icon: x
@@ -130,6 +163,15 @@ other.1: ignored`)
   expect(data.items).toEqual(['first', 'second'])
   expect(data.rows).toEqual([{ title: 'first' }, { title: 'second' }])
   expect(data.other).toEqual([])
+})
+
+it('does not restore a discarded list’s length when its parent is replaced', () => {
+  const data = expandFrontmatter({
+    'rows': [{ items: ['first', 'second'] }],
+    'rows.00': {},
+    'rows.000.items.0': 'replacement',
+  })
+  expect(data.rows).toStrictEqual([{ items: ['replacement'] }])
 })
 
 it('keeps shared input containers independent when refunding array gaps', () => {
