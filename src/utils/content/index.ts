@@ -172,6 +172,7 @@ export async function createParser(collection: ResolvedCollection, nuxt?: Nuxt) 
       transformers: extraTransformers,
       markdown: {
         ...beforeParseCtx.parserOptions?.markdown,
+        pathMeta: beforeParseCtx.parserOptions?.pathMeta,
         contentHeading: beforeParseCtx.parserOptions?.markdown?.contentHeading === false
           ? false
           : (!file?.collectionType || file?.collectionType === 'page'),
