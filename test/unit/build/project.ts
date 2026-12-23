@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { loadNuxtConfig } from '@nuxt/kit'
 import type { Nuxt } from 'nuxt/schema'
-import { onTestFinished } from 'vitest'
+import { onTestFinished, vi } from 'vitest'
 
 /** A project extending `./layer`, with the given empty files. Removed when the test finishes. */
 export async function createProject(files: string[]) {
@@ -15,5 +15,7 @@ export async function createProject(files: string[]) {
     mkdirSync(dirname(join(rootDir, file)), { recursive: true })
     writeFileSync(join(rootDir, file), file === 'nuxt.config.ts' ? `export default { extends: ['./layer'] }` : `export default {}`)
   }
-  return { rootDir, nuxt: { options: await loadNuxtConfig({ cwd: rootDir }) } as Nuxt }
+  const nuxt = { options: await loadNuxtConfig({ cwd: rootDir }) } as Nuxt
+  nuxt.hook = vi.fn()
+  return { rootDir, nuxt }
 }

@@ -50,4 +50,12 @@ describe('nuxt ui', async () => {
   it('renders a component of a layer installed in `node_modules`', async () => {
     expect(await $fetch<string>('/')).toMatch(/<span class="layer-badge">.*?A layer badge.*?<\/span>/s)
   })
+
+  it('renders `::nuxt-link` as a link', async () => {
+    expect(await $fetch<string>('/')).toContain('<a href="/guide">Read the guide</a>')
+  })
+
+  it('renders `::u-page-c-t-a` with UPageCTA', async () => {
+    expect(await $fetch<string>('/')).toMatch(/<h2 data-slot="title"[^>]*>.*?Get started.*?<\/h2>/s)
+  })
 })

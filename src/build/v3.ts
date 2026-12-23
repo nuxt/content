@@ -56,6 +56,11 @@ export function setupV3(nuxt: Nuxt, resolve: Resolver['resolve'], project: { ser
     }
   }
 
+  // Extend the filtered map after setupComponents has registered it.
+  nuxt.hook('modules:done', () => {
+    nuxt.options.alias['#content/components'] = resolve('./runtime/v3/app/component-map')
+  })
+
   addComponent({ name: 'MDC', filePath: resolve('./runtime/v3/app/components/MDC') })
   addComponent({
     name: 'ContentRenderer',

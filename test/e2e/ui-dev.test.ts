@@ -11,5 +11,7 @@ describe('nuxt ui in dev', async () => {
     expect(html).toMatch(/<button [^>]*>.*?A Nuxt UI button.*?<\/button>/s)
     expect(html).not.toContain('<u-button')
     expect(html).toMatch(/<span class="layer-badge">.*?A layer badge.*?<\/span>/s)
+    expect(html).toContain('<a href="/guide">Read the guide</a>')
+    expect(html).toMatch(/<h2 data-slot="title"[^>]*>.*?Get started.*?<\/h2>/s)
   })
 })
