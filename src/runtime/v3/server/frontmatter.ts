@@ -19,46 +19,55 @@ export function expandFrontmatter(data: Record<string, any>, nodes: Node[] = [])
     if (!Array.isArray(node) || !node[0]) continue
     const [, attrs, ...children] = node
     for (const [key, value] of Object.entries(attrs)) {
-      if (key.startsWith(':') && isContainer(value)) {
-        attrs[key] = expandFields({ value }, budget).value
-      }
+      if (!key.startsWith(':') || !isContainer(value)) continue
+      // Only arrays need a wrapper. It isn't part of the authored path.
+      if (Array.isArray(value)) attrs[key] = expandFields({ value }, budget, -1).value
+      else attrs[key] = expandFields(value, budget)
     }
     for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]!)
   }
   return frontmatter
 }
 
-function expandFields(data: Record<string, any>, budget: { holes: number }) {
+function expandFields(data: Record<string, any>, budget: { holes: number }, rootDepth = 0) {
   // Like MDC, replace duplicate paths without moving them past their children.
   const leaves = new Map<string, any>()
   const containers = new Map<string, 'object' | number>()
 
-  function flatten(fields: Record<string, any>, prefix: string, depth = 0) {
-    for (const [key, value] of Object.entries(fields)) {
-      // Keep literal fields, but never follow constructor or prototype in dotted keys.
-      const parts = key.split('.', maxDepth + 1)
-      if (depth + parts.length > maxDepth) continue
-      if (parts.includes('__proto__')) continue
-      if (parts.length > 1 && (parts.includes('constructor') || parts.includes('prototype'))) continue
-      const path = prefix + key
-      if (!isContainer(value)) {
-        leaves.set(path, value)
+  const ancestors = new Set<object>([data])
+  const stack = [{ fields: data, entries: Object.entries(data).values(), prefix: '', depth: rootDepth }]
+  while (stack.length) {
+    const { fields, entries, prefix, depth } = stack[stack.length - 1]!
+    const entry = entries.next()
+    if (entry.done) {
+      ancestors.delete(fields)
+      stack.pop()
+      continue
+    }
+    const [key, value] = entry.value
+    // Keep literal fields, but never follow constructor or prototype in dotted keys.
+    const parts = key.split('.', maxDepth + 1)
+    if (parts.length > 1 && depth + parts.length > maxDepth) continue
+    if (parts.includes('__proto__')) continue
+    if (parts.length > 1 && (parts.includes('constructor') || parts.includes('prototype'))) continue
+    const path = prefix + key
+    if (!isContainer(value)) {
+      leaves.set(path, value)
+    }
+    else if (!Object.keys(value).length) {
+      // Each output path must own its gaps, even if the input shares containers.
+      leaves.set(path, Array.isArray(value) ? [] : {})
+    }
+    else if (!ancestors.has(value)) {
+      let denseLength = 0
+      if (Array.isArray(value)) {
+        while (Object.hasOwn(value, denseLength)) denseLength++
       }
-      else if (!Object.keys(value).length) {
-        // Each output path must own its gaps, even if the input shares containers.
-        leaves.set(path, Array.isArray(value) ? [] : {})
-      }
-      else {
-        let denseLength = 0
-        if (Array.isArray(value)) {
-          while (Object.hasOwn(value, denseLength)) denseLength++
-        }
-        containers.set(path, Array.isArray(value) ? denseLength : 'object')
-        flatten(value, `${path}.`, depth + parts.length)
-      }
+      containers.set(path, Array.isArray(value) ? denseLength : 'object')
+      ancestors.add(value)
+      stack.push({ fields: value, entries: Object.entries(value).values(), prefix: `${path}.`, depth: depth + parts.length })
     }
   }
-  flatten(data, '')
 
   const result: Record<string, any> = {}
   // Different numeric spellings can reach the same list.
@@ -66,10 +75,14 @@ function expandFields(data: Record<string, any>, budget: { holes: number }) {
   let remainingHoles = budget.holes
 
   function refund(value: unknown) {
-    if (!isContainer(value)) return
-    const children = Object.values(value)
-    if (Array.isArray(value)) remainingHoles += value.length - children.length
-    for (const child of children) refund(child)
+    const pending = [value]
+    while (pending.length) {
+      const current = pending.pop()
+      if (!isContainer(current)) continue
+      const children = Object.values(current)
+      if (Array.isArray(current)) remainingHoles += current.length - children.length
+      for (const child of children) pending.push(child)
+    }
   }
 
   for (const [key, value] of leaves) {

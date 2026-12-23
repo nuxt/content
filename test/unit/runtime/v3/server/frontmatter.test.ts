@@ -47,6 +47,23 @@ it('bounds deeply dotted paths before replacing their parent', () => {
   expect(expandFrontmatter({ ['a.'.repeat(12000) + 'x']: 1, a: false })).toEqual({ a: false })
 })
 
+it('applies the same dotted depth limit to page and component fields', () => {
+  const fields = { ['a.'.repeat(127) + 'x']: 1, ['b.'.repeat(128) + 'x']: 2 }
+  const attrs = { ':props': fields, ':items': [{ 'avatar.src': 'x' }] }
+  const page = expandFrontmatter(fields, [['example', attrs]])
+  expect(page).toHaveProperty('a.'.repeat(127) + 'x', 1)
+  expect(page).not.toHaveProperty('b')
+  expect(attrs).toEqual({ ':props': page, ':items': [{ avatar: { src: 'x' } }] })
+})
+
+it('keeps already nested metadata beyond the dotted depth limit', () => {
+  let fields: Record<string, unknown> = { label: 'deep' }
+  for (let i = 0; i < 130; i++) fields = { child: fields }
+  const attrs = { ':props': fields }
+  expect(expandFrontmatter(fields, [['example', attrs]])).toEqual(fields)
+  expect(attrs[':props']).toEqual(fields)
+})
+
 it('merges dotted and nested Markdown frontmatter in document order', async () => {
   const data = await parse(`navigation.icon: x
 navigation:
