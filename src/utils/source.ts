@@ -61,7 +61,10 @@ export function defineLocalSource(source: CollectionSource | ResolvedCollectionS
 
 export function defineGitSource(source: CollectionSource): ResolvedCollectionSource {
   const resolvedSource = defineLocalSource(source)
-  resolvedSource.prepare = async ({ rootDir }) => {
+  const prepareLocalSource = resolvedSource.prepare
+  resolvedSource.prepare = async (opts) => {
+    const { rootDir } = opts
+    await prepareLocalSource?.(opts)
     if (typeof (source.repository) === 'string') {
       const repository = source?.repository && gitUrlParse(source.repository)
       if (repository) {
@@ -121,11 +124,13 @@ export function defineGitSource(source: CollectionSource): ResolvedCollectionSou
 export function defineCSVSource(source: CollectionSource): ResolvedCollectionSource {
   const { fixed } = parseSourceBase(source)
 
+  let delimiter: string | undefined
+
   // `getItem` reads the file for each row, split it only when it has changed
   let split = { content: '', rows: [] as string[] }
   const getRows = (content: string) => {
     if (content !== split.content) {
-      split = { content, rows: splitCSVRows(content) }
+      split = { content, rows: splitCSVRows(content, delimiter) }
     }
     return split.rows
   }
@@ -133,7 +138,8 @@ export function defineCSVSource(source: CollectionSource): ResolvedCollectionSou
   const resolvedSource: ResolvedCollectionSource = {
     _resolved: true,
     prefix: withoutTrailingSlash(withLeadingSlash(fixed)),
-    prepare: async ({ rootDir }) => {
+    prepare: async ({ rootDir, csvDelimiter }) => {
+      delimiter = csvDelimiter
       resolvedSource.cwd = source.cwd
         ? String(normalize(source.cwd)).replace(/^~~\//, rootDir)
         : join(rootDir, 'content')
@@ -171,13 +177,15 @@ export function defineCSVSource(source: CollectionSource): ResolvedCollectionSou
 
 /**
  * Split CSV content into rows. Line breaks inside quoted fields are part of the row.
+ * The delimiter must be the one that the CSV transformer uses.
  */
-function splitCSVRows(content: string): string[] {
+function splitCSVRows(content: string, delimiter?: string): string[] {
+  const delimiterChar = (delimiter || ',').charAt(0)
   const rows: string[] = []
   let row = ''
   let quoted = false
 
-  for (const line of content.split('\n')) {
+  for (const line of content.replace(/^\uFEFF/, '').split('\n')) {
     row = quoted ? `${row}\n${line}` : line
 
     let closingQuote = -1
@@ -188,7 +196,7 @@ function splitCSVRows(content: string): string[] {
       }
       else {
         // A quote opens a field at its start, or continues it when the quote is escaped (`""`)
-        quoted = i === 0 || closingQuote === i - 1 || /[,;|\t]/.test(line[i - 1]!)
+        quoted = i === 0 || closingQuote === i - 1 || line[i - 1] === delimiterChar
       }
     }
 

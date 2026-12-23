@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'pathe'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { z } from 'zod'
+import type { Nuxt } from '@nuxt/schema'
 import { parseContent } from '../utils/content'
 import { defineCollection } from '../../src/utils'
 import { resolveCollection } from '../../src/utils/collection'
@@ -20,7 +21,7 @@ describe('defineCSVSource', async () => {
     await rm(rootDir, { recursive: true, force: true })
   })
 
-  async function readRows(csv: string) {
+  async function readRows(csv: string, csvDelimiter?: string) {
     const collection = resolveCollection('people', defineCollection({
       type: 'data',
       source: 'people.csv',
@@ -29,11 +30,12 @@ describe('defineCSVSource', async () => {
     const source = collection.source![0]!
 
     await writeFile(join(rootDir, 'content/people.csv'), csv)
-    await source.prepare!({ rootDir })
+    await source.prepare!({ rootDir, csvDelimiter })
 
+    const nuxtMock = { options: { content: { build: { csv: { delimiter: csvDelimiter } } } }, callHook: () => {} } as unknown as Nuxt
     const rows = []
     for (const key of await source.getKeys!()) {
-      const { name, note } = await parseContent(`people/${key}`, await source.getItem!(key), collection)
+      const { name, note } = await parseContent(`people/${key}`, await source.getItem!(key), collection, nuxtMock)
       rows.push([key, name, note])
     }
     return rows
@@ -77,6 +79,25 @@ describe('defineCSVSource', async () => {
       ['people.csv#1', 'Pipe', '5" wide'],
       ['people.csv#2', 'Tube', '3" tall'],
       ['people.csv#3', 'Rod', 'ok'],
+    ])
+    // `;` is not the delimiter
+    expect(await readRows('name,note\nPipe,5;" wide\nTube,ok')).toEqual([
+      ['people.csv#1', 'Pipe', '5;" wide'],
+      ['people.csv#2', 'Tube', 'ok'],
+    ])
+  })
+
+  test('custom delimiter', async () => {
+    expect(await readRows('name:note\nAlice:"line 1\nline 2"\nBob:3," wide\nCarol:ok', ':')).toEqual([
+      ['people.csv#1', 'Alice', 'line 1\nline 2'],
+      ['people.csv#2', 'Bob', '3," wide'],
+      ['people.csv#3', 'Carol', 'ok'],
+    ])
+  })
+
+  test('byte order mark before a header with a line break', async () => {
+    expect(await readRows('\uFEFF"full\nid",name,note\n1,Alice,ok')).toEqual([
+      ['people.csv#1', 'Alice', 'ok'],
     ])
   })
 })
