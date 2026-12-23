@@ -1,3 +1,9 @@
+function isContainer(value: unknown): value is unknown[] | Record<string, unknown> {
+  if (!value || typeof value !== 'object') return false
+  const prototype = Object.getPrototypeOf(value)
+  return Array.isArray(value) || prototype === Object.prototype || prototype === null
+}
+
 export function expandFrontmatter(data: Record<string, any>) {
   // Like MDC, replace duplicate paths without moving them past their children.
   const leaves = new Map<string, any>()
@@ -5,11 +11,12 @@ export function expandFrontmatter(data: Record<string, any>) {
 
   function flatten(fields: Record<string, any>, prefix: string) {
     for (const [key, value] of Object.entries(fields)) {
-      // A literal `prototype` field is safe, but dotted paths must not traverse it.
+      // Keep literal fields, but never follow constructor or prototype in dotted keys.
       const parts = key.split('.')
-      if (parts.includes('__proto__') || parts.includes('constructor') || (parts.length > 1 && parts.includes('prototype'))) continue
+      if (parts.includes('__proto__')) continue
+      if (parts.length > 1 && (parts.includes('constructor') || parts.includes('prototype'))) continue
       const path = prefix + key
-      if (!value || typeof value !== 'object') {
+      if (!isContainer(value)) {
         leaves.set(path, value)
       }
       else if (Object.keys(value).length) {
@@ -31,7 +38,7 @@ export function expandFrontmatter(data: Record<string, any>) {
   let remainingHoles = 1024
 
   function refund(value: unknown) {
-    if (!value || typeof value !== 'object') return
+    if (!isContainer(value)) return
     const children = Object.values(value)
     if (Array.isArray(value)) remainingHoles += value.length - children.length
     for (const child of children) refund(child)
@@ -71,7 +78,7 @@ export function expandFrontmatter(data: Record<string, any>) {
         parent[name] = isArray ? [] : {}
       }
       prefix += '.'
-      if (!parent[name] || typeof parent[name] !== 'object') break
+      if (!isContainer(parent[name])) break
       parent = parent[name]
       if (typeof container === 'number' && Array.isArray(parent)) {
         authoredLengths.set(parent, Math.max(container, authoredLengths.get(parent) ?? 0))

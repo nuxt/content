@@ -123,10 +123,28 @@ it('keeps shared input containers independent when refunding array gaps', () => 
   expect(mapping).toEqual({})
 })
 
+it('preserves plugin dates without writing dotted children into them', () => {
+  const published = new Date('2026-01-02T03:04:05Z')
+  const data = expandFrontmatter({ 'published': published, 'published.label': 'ignored', 'meta.updated': published })
+  expect(data.published).toEqual(published)
+  expect(data.meta.updated).toEqual(published)
+  expect(published).not.toHaveProperty('label')
+})
+
 it('keeps an explicit false parent', async () => {
   const data = await parse('navigation: false\nnavigation.icon: x')
   expect(data.navigation).toBe(false)
   expect(Object.keys(data)).not.toContain('navigation.icon')
+})
+
+it('keeps literal constructor fields without allowing dotted traversal', () => {
+  const data = expandFrontmatter({
+    'constructor': 'Builder',
+    'settings': { constructor: { label: 'Preview' } },
+    'settings.constructor.extra': 'ignored',
+    'navigation.constructor': 'ignored',
+  })
+  expect(data).toEqual({ constructor: 'Builder', settings: { constructor: { label: 'Preview' } } })
 })
 
 it('preserves literal prototype fields without allowing dotted traversal', async () => {
