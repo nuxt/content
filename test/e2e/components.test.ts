@@ -23,6 +23,10 @@ describe('content components', async () => {
     expect(template).not.toContain('helpers.ts')
   })
 
+  it('prefers a global ProseNuxtLink over the v3 fallback', async () => {
+    expect(await $fetch<string>('/')).toMatch(/<span [^>]*class="custom-link"[^>]*>.*?Custom link.*?<\/span>/s)
+  })
+
   const findLink = (html: string, label: string) => {
     const match = html.match(new RegExp(`<a\\b[^>]*>${label}</a>`))
     expect(match, `link "${label}" is rendered`).toBeTruthy()

@@ -29,3 +29,10 @@ A Nuxt UI button
 ::layer-badge
 A layer badge
 ::
+
+::nuxt-link{to="/guide"}
+Read the guide
+::
+
+::u-page-c-t-a{title="Get started"}
+::

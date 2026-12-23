@@ -4,6 +4,10 @@
 
 [Internal link](/about)
 
+::nuxt-link{to="/about"}
+Custom link
+::
+
 [External link](https://nuxt.com)
 
 [Sponsored link](https://sponsor.dev){rel="sponsored"}
