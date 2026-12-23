@@ -33,7 +33,7 @@ function expandFields(data: Record<string, any>, budget: { holes: number }, root
   // Like MDC, replace duplicate paths without moving them past their children.
   const leaves = new Map<string, any>()
   const containers = new Map<string, 'object' | number>()
-  const inferredLists = new Map<string, boolean>()
+  const lists = new Map<string, boolean>()
 
   const ancestors = new Set<object>([data])
   const stack = [{ fields: data, entries: Object.entries(data).values(), prefix: '', depth: rootDepth }]
@@ -54,7 +54,7 @@ function expandFields(data: Record<string, any>, budget: { holes: number }, root
     // Without an explicit declaration, the first child determines the parent's shape.
     let parentPath = prefix + parts[0]
     for (const part of parts.slice(1)) {
-      if (!inferredLists.has(parentPath)) inferredLists.set(parentPath, Number.isInteger(Number(part)))
+      if (!lists.has(parentPath)) lists.set(parentPath, Number.isInteger(Number(part)))
       parentPath += `.${part}`
     }
     const path = prefix + key
@@ -71,22 +71,26 @@ function expandFields(data: Record<string, any>, budget: { holes: number }, root
         while (Object.hasOwn(value, denseLength)) denseLength++
       }
       containers.set(path, Array.isArray(value) ? denseLength : 'object')
+      lists.set(path, Array.isArray(value))
       ancestors.add(value)
       stack.push({ fields: value, entries: Object.entries(value).values(), prefix: `${path}.`, depth: depth + parts.length })
     }
   }
 
-  // An earlier dotted key can reach a list declared later under a different index spelling.
+  // Parents precede children, so only the last segment needs normalization.
+  const canonicalPaths = new Map<string, string>()
   const aliases = new Map<string, string>()
-  for (const path of containers.keys()) {
-    const [root, ...parts] = path.split('.')
-    let canonical = root!
-    for (const part of parts) {
-      const parent = containers.get(aliases.get(canonical) ?? canonical)
-      const list = parent === undefined ? inferredLists.get(canonical) : typeof parent === 'number'
-      canonical += `.${list ? Number(part) : part}`
-    }
-    if (canonical !== path && !containers.has(canonical)) aliases.set(canonical, path)
+  for (const path of lists.keys()) {
+    const dot = path.lastIndexOf('.')
+    if (dot < 0) continue
+    const parent = path.slice(0, dot)
+    const prefix = canonicalPaths.get(parent) ?? parent
+    const part = path.slice(dot + 1)
+    const list = lists.get(aliases.get(prefix) ?? prefix) ?? lists.get(parent)
+    const canonical = `${prefix}.${list ? Number(part) : part}`
+    if (canonical === path) continue
+    canonicalPaths.set(path, canonical)
+    if (containers.has(path) && !containers.has(canonical)) aliases.set(canonical, path)
   }
 
   const result: Record<string, any> = {}

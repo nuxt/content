@@ -141,6 +141,8 @@ it('recognizes nested lists before expanding equivalent numeric paths', async ()
 rows: [[first, second]]
 groups.0.tags.length: 3
 groups.00.tags: [first, second]
+groups.000.items.000.length: 3
+groups.00.items.00: [first, second]
 fields.name: Example
 fields.0.tags.length: 3
 fields.00.tags: [first, second]
@@ -150,6 +152,7 @@ settings:
   expect(data.rows[0]).toEqual(['first', 'second', undefined])
   expect(data.rows[0]).toHaveLength(3)
   expect(data.groups[0].tags).toStrictEqual(data.rows[0])
+  expect(data.groups[0].items[0]).toStrictEqual(data.rows[0])
   expect(data.fields['0'].tags).toEqual({ length: 3 })
   expect(data.fields['00'].tags).toEqual(['first', 'second'])
   expect(data.settings).toEqual({ '00': { label: 'Zero' }, '0': ['first'] })
