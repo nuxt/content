@@ -1,6 +1,7 @@
 import { defineContentPlugin } from 'comark-content'
 import { titleFromStem } from '../shared/navigation'
 import type { CollectionSource } from '../config/sources'
+import { expandFrontmatter } from './frontmatter'
 
 /**
  * Rewrite `meta.stem` and `meta.extension` to v3's values when a file is parsed.
@@ -19,6 +20,9 @@ export default defineContentPlugin(() => ({
     content.hooks.hook('file:parsed', async ({ source, file }) => {
       if (!file) return
       const { stem, extension } = file.meta
+      if (extension === '.md' || extension === '.markdown') {
+        file.data = expandFrontmatter(file.data, file.nodes)
+      }
       // A merged collection keeps the first child's prefix, so ask it which child serves the file.
       const prefixed = source as CollectionSource | undefined
       const prefix = (prefixed?.prefixOf ? await prefixed.prefixOf(stem + extension) : prefixed?.prefix) ?? ''
