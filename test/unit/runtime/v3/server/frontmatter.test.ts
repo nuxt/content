@@ -86,6 +86,17 @@ it('protects authored lists reached through equivalent numeric paths', async () 
   expect(data.rows[1]).toEqual(['first', 'second'])
 })
 
+it('recognizes nested lists before expanding equivalent numeric paths', async () => {
+  const data = await parse(`rows.00.length: 3
+rows: [[first, second]]
+settings:
+  "00": { label: Zero }
+  "0": [first]`)
+  expect(data.rows[0]).toEqual(['first', 'second', undefined])
+  expect(data.rows[0]).toHaveLength(3)
+  expect(data.settings).toEqual({ '00': { label: 'Zero' }, '0': ['first'] })
+})
+
 it('bounds sparse writes before serializing frontmatter', () => {
   const data = expandFrontmatter({
     'items.1e9.title': 'ignored',

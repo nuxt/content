@@ -71,7 +71,8 @@ export function expandFrontmatter(data: Record<string, any>) {
         parent[name] = value
         break
       }
-      prefix += part
+      // YAML lists use canonical indices, but a dotted key can declare its own container.
+      prefix += list && containers.has(prefix + name) ? name : part
       const container = containers.get(prefix)
       if (!Object.hasOwn(parent, name)) {
         const isArray = container === undefined ? Number.isInteger(Number(next)) : container !== 'object'
