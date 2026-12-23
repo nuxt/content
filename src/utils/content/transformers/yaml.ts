@@ -1,8 +1,9 @@
 import { parseFrontMatter } from 'remark-mdc'
 import { defineTransformer } from './utils'
 
-// Optional document start marker (`---`), along with the comments, directives and blank lines before it
-const DOCUMENT_START = /^\uFEFF?(?:[ \t]*(?:[#%].*)?\r?\n)*---[ \t]*(?:#.*)?\r?\n/
+// Optional document start marker (`---`), along with the comments, blank lines and `%YAML 1.2` directive before it.
+// Other directives (e.g. `%YAML 1.1` or `%TAG`) change how the values are parsed, so they can't be dropped.
+const DOCUMENT_START = /^\uFEFF?(?:(?:[ \t]*(?:#.*)?|%YAML[ \t]+1\.2[ \t]*(?:#.*)?)\r?\n)*---[ \t]*(?:#.*)?\r?\n/
 
 export default defineTransformer({
   name: 'Yaml',
