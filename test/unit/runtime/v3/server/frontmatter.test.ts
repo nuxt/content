@@ -108,10 +108,28 @@ it('bounds sparse writes before serializing frontmatter', () => {
   expect(JSON.stringify(data)).toBe('{"items":[null,{"title":"Second"}]}')
 })
 
+it('only reserves contiguous slots from plugin arrays', () => {
+  const items = ['first']
+  items[2048] = 'ignored'
+  expect(expandFrontmatter({ items }).items).toEqual(['first'])
+})
+
 it('shares the gap budget across arrays without dropping contiguous entries', async () => {
   const data = await parse('a.1024: x\na.1025: y\nb.0: z\nb.2: ignored')
   expect(data.a.length).toBe(1026)
   expect(data.b).toEqual(['z'])
+})
+
+it('keeps authored entries when a duplicate index comes first and no gaps remain', async () => {
+  const data = await parse(`a.1024: x
+items.1: old
+items: [first, second]
+rows.1.title: old
+rows: [{ title: first }, { title: second }]
+other.1: ignored`)
+  expect(data.items).toEqual(['first', 'second'])
+  expect(data.rows).toEqual([{ title: 'first' }, { title: 'second' }])
+  expect(data.other).toEqual([])
 })
 
 it('keeps shared input containers independent when refunding array gaps', () => {

@@ -19,13 +19,17 @@ export function expandFrontmatter(data: Record<string, any>) {
       if (!isContainer(value)) {
         leaves.set(path, value)
       }
-      else if (Object.keys(value).length) {
-        containers.set(path, Array.isArray(value) ? value.length : 'object')
-        flatten(value, `${path}.`)
-      }
-      else {
+      else if (!Object.keys(value).length) {
         // Each output path must own its gaps, even if the input shares containers.
         leaves.set(path, Array.isArray(value) ? [] : {})
+      }
+      else {
+        let denseLength = 0
+        if (Array.isArray(value)) {
+          while (Object.hasOwn(value, denseLength)) denseLength++
+        }
+        containers.set(path, Array.isArray(value) ? denseLength : 'object')
+        flatten(value, `${path}.`)
       }
     }
   }
@@ -74,9 +78,10 @@ export function expandFrontmatter(data: Record<string, any>) {
       // YAML lists use canonical indices, but a dotted key can declare its own container.
       prefix += list && containers.has(prefix + name) ? name : part
       const container = containers.get(prefix)
-      if (!Object.hasOwn(parent, name)) {
-        const isArray = container === undefined ? Number.isInteger(Number(next)) : container !== 'object'
-        parent[name] = isArray ? [] : {}
+      if (!Object.hasOwn(parent, name) || parent[name] === undefined) {
+        // Duplicate paths can visit a later entry first. Authored slots aren't gaps.
+        if (typeof container === 'number') parent[name] = Array.from({ length: container })
+        else parent[name] = container === undefined && Number.isInteger(Number(next)) ? [] : {}
       }
       prefix += '.'
       if (!isContainer(parent[name])) break
