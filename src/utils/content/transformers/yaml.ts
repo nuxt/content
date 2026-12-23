@@ -1,12 +1,17 @@
 import { parseFrontMatter } from 'remark-mdc'
 import { defineTransformer } from './utils'
 
+// Optional document start marker (`---`), along with the comments, directives and blank lines before it
+const DOCUMENT_START = /^\uFEFF?(?:[ \t]*(?:[#%].*)?\r?\n)*---[ \t]*(?:#.*)?\r?\n/
+
 export default defineTransformer({
   name: 'Yaml',
   extensions: ['.yml', '.yaml'],
   parse: (file) => {
     const { id, body } = file
-    const { data } = parseFrontMatter(`---\n${body}\n---`)
+    // The content is wrapped in front matter delimiters, its own marker would end the front matter early
+    const content = String(body).replace(DOCUMENT_START, '')
+    const { data } = parseFrontMatter(`---\n${content}\n---`)
 
     // Keep array contents under `body` key
     let parsed = data

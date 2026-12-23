@@ -24,6 +24,24 @@ describe('Parser (.yml)', async () => {
     expect(parsed.meta).toHaveProperty('key', 'value')
   })
 
+  test.each([
+    ['document start marker', '---\nkey: value\nother: 1'],
+    ['document start and end markers', '---\nkey: value\nother: 1\n---\n'],
+    ['comment before the marker', '# comment\n\n---\nkey: value\nother: 1'],
+    ['comment after the marker', '--- # comment\nkey: value\nother: 1'],
+    ['CRLF line endings', '---\r\nkey: value\r\nother: 1\r\n'],
+  ])('%s', async (_, content) => {
+    const parsed = await parseContent('content/index.yml', content, collection)
+
+    expect(parsed.meta).toMatchObject({ key: 'value', other: 1 })
+  })
+
+  test('only the first document is used', async () => {
+    const parsed = await parseContent('content/index.yml', '---\nkey: value\n---\nkey: second', collection)
+
+    expect(parsed.meta).toHaveProperty('key', 'value')
+  })
+
   test('array', async () => {
     const parsed = await parseContent('content/index.yml', '- item 1 \n- item 2', collection)
 
