@@ -75,6 +75,17 @@ it('counts explicit array lengths against the same gap budget as indices', async
   expect(data.other).toEqual(['b'])
 })
 
+it('does not truncate authored lists when a dotted length follows them', async () => {
+  const data = await parse('items: [first, second]\nitems.length: 1\ntags.0: first\ntags.length: 0')
+  expect(data.items).toEqual(['first', 'second'])
+  expect(data.tags).toEqual([])
+})
+
+it('protects authored lists reached through equivalent numeric paths', async () => {
+  const data = await parse('rows.01: [first, second]\nrows.1.length: 1')
+  expect(data.rows[1]).toEqual(['first', 'second'])
+})
+
 it('bounds sparse writes before serializing frontmatter', () => {
   const data = expandFrontmatter({
     'items.1e9.title': 'ignored',
@@ -92,10 +103,39 @@ it('shares the gap budget across arrays without dropping contiguous entries', as
   expect(data.b).toEqual(['z'])
 })
 
+it('keeps shared input containers independent when refunding array gaps', () => {
+  const list: string[] = []
+  const mapping = {}
+  const data = expandFrontmatter({
+    'items': list,
+    'rows.0': list,
+    'items.1024': 'first',
+    'rows.00': false,
+    'other.1': 'ignored',
+    'a': mapping,
+    'b': mapping,
+    'a.label': 'A',
+  })
+  expect(data.items[1024]).toBe('first')
+  expect(data.other).toEqual([])
+  expect(data.b).toEqual({})
+  expect(list).toEqual([])
+  expect(mapping).toEqual({})
+})
+
 it('keeps an explicit false parent', async () => {
   const data = await parse('navigation: false\nnavigation.icon: x')
   expect(data.navigation).toBe(false)
   expect(Object.keys(data)).not.toContain('navigation.icon')
+})
+
+it('preserves literal prototype fields without allowing dotted traversal', async () => {
+  const data = await parse(`prototype: draft
+settings:
+  prototype: { label: Preview }
+settings.prototype.extra: ignored
+navigation.prototype: ignored`)
+  expect(data).toEqual({ prototype: 'draft', settings: { prototype: { label: 'Preview' } } })
 })
 
 it('skips unsafe segments including terminal keys', async () => {
