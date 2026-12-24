@@ -13,11 +13,13 @@ const defaultOptions: PathMetaOptions = {
   },
 }
 
+export const resolvePathMetaOptions = (options: PathMetaOptions = {}): PathMetaOptions => defu(options, defaultOptions)
+
 export default defineTransformer({
   name: 'path-meta',
   extensions: ['.*'],
   transform(content, options: PathMetaOptions = {}) {
-    const opts = defu(options, defaultOptions)
+    const opts = resolvePathMetaOptions(options)
     const { basename, extension, stem } = describeId(content.id)
     // Check first part for locale name
     const filePath = generatePath(stem, opts)
@@ -41,7 +43,10 @@ export default defineTransformer({
  * @returns generated slug
  */
 export const generatePath = (path: string, { forceLeadingSlash = true, slugifyOptions = {} } = {}): string => {
-  path = path.split('/').map(part => slugify(refineUrlPart(part), slugifyOptions)).join('/')
+  path = path.split('/')
+    // `strict` and `remove` would drop the dots of `./` and `../`
+    .map(part => part === '.' || part === '..' ? part : slugify(refineUrlPart(part), slugifyOptions))
+    .join('/')
   return forceLeadingSlash ? withLeadingSlash(withoutTrailingSlash(path)) : path
 }
 

@@ -3,17 +3,19 @@ import type { State } from 'mdast-util-to-hast'
 import { normalizeUri } from 'micromark-util-sanitize-uri'
 import type { Properties, Element } from 'hast'
 import type { Link } from 'mdast'
-import { isRelative } from 'ufo'
+import { decodePath, isRelative } from 'ufo'
 import { fromHast } from 'minimark/hast'
 import type { MarkdownOptions, MarkdownPlugin } from '../../../types/content'
+import type { PathMetaOptions } from '../../../types/path-meta'
 import { defineTransformer } from './utils'
-import { generatePath } from './path-meta'
+import { generatePath, resolvePathMetaOptions } from './path-meta'
 
 export default defineTransformer({
   name: 'markdown',
   extensions: ['.md'],
-  parse: async (file, options: Partial<MarkdownOptions> = {}) => {
-    const config = { ...options } as MarkdownOptions
+  parse: async (file, options: Partial<MarkdownOptions> & { pathMeta?: PathMetaOptions } = {}) => {
+    const { pathMeta, ...markdownOptions } = options
+    const config = { ...markdownOptions } as MarkdownOptions
     config.rehypePlugins = await importPlugins(config.rehypePlugins)
     config.remarkPlugins = await importPlugins(config.remarkPlugins)
 
@@ -34,7 +36,7 @@ export default defineTransformer({
       remark: { plugins: config.remarkPlugins },
       rehype: {
         plugins: config.rehypePlugins,
-        options: { handlers: { link } },
+        options: { handlers: { link: createLinkHandler(pathMeta) } },
       },
     }, {
       fileOptions: file,
@@ -82,31 +84,36 @@ async function importPlugins(plugins: Record<string, false | MarkdownPlugin> = {
   return resolvedPlugins
 }
 
-function link(state: State, node: Link & { attributes?: Properties }) {
-  const properties: Properties = {
-    ...((node.attributes || {})),
-    href: normalizeUri(normaliseLink(node.url)),
-  }
+function createLinkHandler(pathMeta?: PathMetaOptions) {
+  // Links to markdown files should have the same slug as the path of the linked page
+  const { slugifyOptions } = resolvePathMetaOptions(pathMeta)
 
-  if (node.title !== null && node.title !== undefined) {
-    properties.title = node.title
-  }
+  return function link(state: State, node: Link & { attributes?: Properties }) {
+    const properties: Properties = {
+      ...((node.attributes || {})),
+      href: normalizeUri(normaliseLink(node.url, slugifyOptions)),
+    }
 
-  const result: Element = {
-    type: 'element',
-    tagName: 'a',
-    properties,
-    children: state.all(node),
+    if (node.title !== null && node.title !== undefined) {
+      properties.title = node.title
+    }
+
+    const result: Element = {
+      type: 'element',
+      tagName: 'a',
+      properties,
+      children: state.all(node),
+    }
+    state.patch(node, result)
+    return state.applyData(node, result)
   }
-  state.patch(node, result)
-  return state.applyData(node, result)
 }
 
-function normaliseLink(link: string) {
+function normaliseLink(link: string, slugifyOptions: PathMetaOptions['slugifyOptions']) {
   const match = link.match(/#.+$/)
   const hash = match ? match[0] : ''
   if (link.replace(/#.+$/, '').endsWith('.md') && (isRelative(link) || (!/^https?/.test(link) && !link.startsWith('/')))) {
-    return (generatePath(link.replace('.md' + hash, ''), { forceLeadingSlash: false }) + hash)
+    return (generatePath(decodePath(link.replace('.md' + hash, '')), { forceLeadingSlash: false, slugifyOptions }) + hash)
   }
   else {
     return link

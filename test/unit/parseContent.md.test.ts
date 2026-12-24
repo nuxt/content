@@ -255,6 +255,54 @@ describe('Parser (.md)', async () => {
     expect(nodes.shift().props.href).toEqual('../../_foo')
   })
 
+  test('markdown file links match the path of the linked page', async () => {
+    const files = ['Getting-Started.md', '1.Getting-Started.md', 'API Reference.md', 'café.md', '2.Guide/3.First Steps.md']
+
+    for (const file of files) {
+      const page = await parseContent(`content/${file}`, '# Page', collection, nuxtMock)
+      const parsed = await parseContent('content/index.md', `[link](./${encodeURI(file)}#Section) [link](<./${file}>)`, collection, nuxtMock)
+      const links = parsed.body.children[0].children.filter((node: { tag?: string }) => node.tag === 'a')
+
+      expect(links[0].props.href).toEqual(`.${page.path}#Section`)
+      expect(links[1].props.href).toEqual(`.${page.path}`)
+    }
+  })
+
+  test('markdown file links use the configured slugify options', async () => {
+    const nuxt = {
+      options: {
+        ...nuxtMock.options,
+        content: { build: { pathMeta: { slugifyOptions: { lower: false } } } },
+      },
+    } as unknown as Nuxt
+
+    const page = await parseContent('content/Getting-Started.md', '# Page', collection, nuxt)
+    const parsed = await parseContent('content/index.md', '[link](./Getting-Started.md)', collection, nuxt)
+
+    expect(page.path).toEqual('/Getting-Started')
+    expect(parsed.body.children[0].children[0].props.href).toEqual('./Getting-Started')
+  })
+
+  test('markdown file links keep their relative prefix with strict slugify options', async () => {
+    const nuxt = {
+      options: {
+        ...nuxtMock.options,
+        content: { build: { pathMeta: { slugifyOptions: { lower: true, strict: true } } } },
+      },
+    } as unknown as Nuxt
+
+    const page = await parseContent('content/What\'s-New.md', '# Page', collection, nuxt)
+    const parsed = await parseContent('content/index.md', '[link](./What\'s-New.md) [link](../What\'s-New.md) [link](../../What\'s-New.md#Section)', collection, nuxt)
+    const links = parsed.body.children[0].children.filter((node: { tag?: string }) => node.tag === 'a')
+
+    expect(page.path).toEqual('/whats-new')
+    expect(links.map((node: { props: { href: string } }) => node.props.href)).toEqual([
+      './whats-new',
+      '../whats-new',
+      '../../whats-new#Section',
+    ])
+  })
+
   test('No trailing dashes in heading ids', async () => {
     const headings = [
       '# `<Alert />` ',
