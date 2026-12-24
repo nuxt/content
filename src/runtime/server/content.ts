@@ -19,6 +19,8 @@ import { highlight } from '#content/highlight'
 import { CONTENT_BASE_PATH } from '../shared/constants'
 
 export type { ContentSurface } from '../shared/instances'
+export { createRefRegistry } from 'comark-content/server'
+export type { RefRegistryOptions } from 'comark-content/server'
 
 /**
  * comark-content's `markdown` options, plus the Comark `ParserOptions` it accepted before 0.8:
