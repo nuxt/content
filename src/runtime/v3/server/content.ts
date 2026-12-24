@@ -16,7 +16,7 @@ type MultipleSources = Omit<SingleSource, 'source' | 'name'> & { sources: Record
  * Every instance gets the same plugins, so one SQLite database: a search across collections ranks as one index.
  */
 export function createNuxtContent(options: MultipleSources): ContentHub<AnyComarkContent[]>
-export function createNuxtContent(options: SingleSource): AnyComarkContent
+export function createNuxtContent(options: SingleSource & { sources?: never }): AnyComarkContent
 export function createNuxtContent(options: SingleSource | MultipleSources): AnyComarkContent | ContentHub<AnyComarkContent[]>
 export function createNuxtContent(options: SingleSource | MultipleSources) {
   const plugins = [...(options.plugins ?? []), ...serverPlugins()]
