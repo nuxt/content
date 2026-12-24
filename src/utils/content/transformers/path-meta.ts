@@ -43,7 +43,10 @@ export default defineTransformer({
  * @returns generated slug
  */
 export const generatePath = (path: string, { forceLeadingSlash = true, slugifyOptions = {} } = {}): string => {
-  path = path.split('/').map(part => slugify(refineUrlPart(part), slugifyOptions)).join('/')
+  path = path.split('/')
+    // `strict` and `remove` would drop the dots of `./` and `../`
+    .map(part => part === '.' || part === '..' ? part : slugify(refineUrlPart(part), slugifyOptions))
+    .join('/')
   return forceLeadingSlash ? withLeadingSlash(withoutTrailingSlash(path)) : path
 }
 

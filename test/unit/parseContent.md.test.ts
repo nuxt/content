@@ -283,6 +283,26 @@ describe('Parser (.md)', async () => {
     expect(parsed.body.children[0].children[0].props.href).toEqual('./Getting-Started')
   })
 
+  test('markdown file links keep their relative prefix with strict slugify options', async () => {
+    const nuxt = {
+      options: {
+        ...nuxtMock.options,
+        content: { build: { pathMeta: { slugifyOptions: { lower: true, strict: true } } } },
+      },
+    } as unknown as Nuxt
+
+    const page = await parseContent('content/What\'s-New.md', '# Page', collection, nuxt)
+    const parsed = await parseContent('content/index.md', '[link](./What\'s-New.md) [link](../What\'s-New.md) [link](../../What\'s-New.md#Section)', collection, nuxt)
+    const links = parsed.body.children[0].children.filter((node: { tag?: string }) => node.tag === 'a')
+
+    expect(page.path).toEqual('/whats-new')
+    expect(links.map((node: { props: { href: string } }) => node.props.href)).toEqual([
+      './whats-new',
+      '../whats-new',
+      '../../whats-new#Section',
+    ])
+  })
+
   test('No trailing dashes in heading ids', async () => {
     const headings = [
       '# `<Alert />` ',
