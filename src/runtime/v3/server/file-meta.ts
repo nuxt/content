@@ -17,22 +17,20 @@ import { expandFrontmatter } from './frontmatter'
 export default defineContentPlugin(() => ({
   name: 'v3-file-meta',
   setup(content) {
-    content.hooks.hook('file:parsed', async ({ source, file }) => {
+    content.hooks.hook('file:parsed', ({ source, file }) => {
       if (!file) return
       const { stem, extension } = file.meta
       if (extension === '.md' || extension === '.markdown') {
         file.data = expandFrontmatter(file.data, file.nodes)
       }
-      // A merged collection keeps the first child's prefix, so ask it which child serves the file.
-      const prefixed = source as CollectionSource | undefined
-      const prefix = (prefixed?.prefixOf ? await prefixed.prefixOf(stem + extension) : prefixed?.prefix) ?? ''
+      const { prefix = '', collectionType } = (source as CollectionSource | undefined) ?? {}
       // `prefix: '/'` (Docus' `docs` collection) adds nothing.
       file.meta.stem = [prefix.replace(/^\/+|\/+$/g, ''), stem].filter(Boolean).join('/')
       file.meta.extension = extension.replace(/^\./, '')
       // `stem` now holds the prefix, so drop `meta.prefix`: `generateNavigation` would cut it again from folder stems.
       delete file.meta.prefix
-      if (prefixed?.collectionType) {
-        file.meta.collectionType = prefixed.collectionType
+      if (collectionType) {
+        file.meta.collectionType = collectionType
       }
       // Queries and search need the fallback before indexing.
       if (!file.data.title && file.meta.collectionType !== 'data' && (extension === '.md' || extension === '.markdown')) {
