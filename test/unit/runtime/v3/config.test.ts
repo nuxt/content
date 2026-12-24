@@ -1,9 +1,12 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { createContent, type JsonSchema, type Source } from 'comark-content'
 import yaml from 'comark-content/plugins/yaml'
 import { readContentConfigSources } from '../../../../src/runtime/v3'
-import { filterSource } from '../../../../src/runtime/v3/config/sources'
+import { createContentConfigSources, filterSource } from '../../../../src/runtime/v3/config/sources'
 import fileMeta from '../../../../src/runtime/v3/server/file-meta'
 
 const configPath = fileURLToPath(new URL('../../../fixtures/content-config/content.config.ts', import.meta.url))
@@ -68,9 +71,58 @@ describe('readContentConfigSources', () => {
     expect(sources.index!.prefix).toBeUndefined()
   })
 
-  it('adopts the first descriptor prefix for a merged source', async () => {
+  it('keeps a shared prefix on a merged source', async () => {
     const sources = loadSources()
     expect(sources.landing.prefix).toBe('/landing')
+  })
+
+  it('keeps paths, stems and reads distinct across merged prefixes', async () => {
+    const cwd = fileURLToPath(new URL('../../../fixtures/content-config/content/', import.meta.url))
+    const { pages } = createContentConfigSources({
+      pages: {
+        type: 'page',
+        sources: [
+          { cwd, include: 'docs/*.md', prefix: '/manual' },
+          { cwd, include: 'blog/*.md', prefix: '/posts/' },
+          { cwd, include: '1.guide/*.md', prefix: '' },
+        ],
+      },
+    })
+    const content = createContent('pages', { source: pages!, plugins: [fileMeta()] })
+    const files = await content.list()
+    expect(Object.fromEntries(files.map(file => [file.path, file.meta.stem]))).toEqual({
+      '/manual/a': 'manual/a',
+      '/posts/a': 'posts/a',
+      '/posts/b': 'posts/b',
+      '/intro': '1.intro',
+    })
+    expect(await pages!.getItem('manual/a.md')).toContain('doc a')
+    expect(String(await pages!.getItemRaw('posts/a.md'))).toContain('post a')
+  })
+
+  it('removes a mounted key only when its last source disappears', async ({ onTestFinished }) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'content-watch-'))
+    onTestFinished(() => rmSync(cwd, { recursive: true }))
+    mkdirSync(join(cwd, 'docs'))
+    writeFileSync(join(cwd, 'docs/a.md'), 'first')
+    writeFileSync(join(cwd, 'a.md'), 'fallback')
+    const { pages } = createContentConfigSources({
+      pages: {
+        type: 'page',
+        sources: [
+          { cwd, include: '**/*.md', prefix: '', exclude: ['a.md'] },
+          { cwd, include: '*.md', prefix: '/docs' },
+        ],
+      },
+    })
+    const change = vi.fn()
+    onTestFinished(await pages!.watch!(change))
+    expect(await pages!.getItem('docs/a.md')).toBe('first')
+    rmSync(join(cwd, 'docs/a.md'))
+    await vi.waitFor(() => expect(change).toHaveBeenCalledWith('update', 'docs/a.md'))
+    expect(await pages!.getItem('docs/a.md')).toBe('fallback')
+    rmSync(join(cwd, 'a.md'))
+    await vi.waitFor(() => expect(change).toHaveBeenLastCalledWith('remove', 'docs/a.md'))
   })
 
   // Every collection is its own instance, so the file meta is what tells a `data` collection apart.

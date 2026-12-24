@@ -11,66 +11,49 @@ import type { ResolvedContentCollections, ResolvedSourceDescriptor } from './typ
 export function createContentConfigSources(collections: ResolvedContentCollections): Record<string, CollectionSource> {
   const sources: Record<string, CollectionSource> = {}
   for (const [name, { type, schema, sources: descriptors }] of Object.entries(collections)) {
-    let source: PrefixedSource
-    // A collection maps to a single named source; multiple v3 descriptors are
-    // merged into one so they stay queryable under the collection name.
-    if (descriptors.length === 1) {
-      source = toSource(descriptors[0]!, schema)
-    }
-    else {
-      const children = descriptors.map(descriptor => toSource(descriptor))
-      const merged = mergeSources(children, schema)
-      // `merge` carries no prefix of its own; adopt the first descriptor's.
-      const prefix = descriptors.map(descriptor => descriptor.prefix).find(Boolean)
-      source = prefix ? { ...merged, prefix } : merged
-    }
+    const children = descriptors.map(descriptor => toSource(descriptor, schema))
+    const source = children.length === 1 ? children[0]! : mergeSources(children, schema)
     sources[name] = { ...source, collectionType: type }
   }
   return sources
 }
 
-/** A source whose files can carry different prefixes, like a merged collection. */
-export interface PrefixedSource extends Source {
-  /** The prefix of the source that serves `key`. */
-  prefixOf?: (key: string) => Promise<string | undefined>
-}
-
 /** A collection's source, tagged with the v3 collection `type` that `file-meta` copies to `meta.collectionType`. */
-export interface CollectionSource extends PrefixedSource {
+export interface CollectionSource extends Source {
   collectionType?: 'page' | 'data'
 }
 
-/**
- * Combine several sources behind one surface (replaces the removed
- * `comark-content/sources/merge` factory).
- *
- * Keys from each child are returned as-is. On conflict the first child wins for
- * `getItem` / `getItemRaw` (mirrors hub path-collision behaviour).
- */
-function mergeSources(children: Source[], schema?: JsonSchema): PrefixedSource {
-  async function locate(key: string): Promise<{ child: Source, childKey: string } | undefined> {
-    for (const child of children) {
-      const keys = await child.keys()
-      if (keys.includes(key)) {
-        return { child, childKey: key }
+function mergeSources(children: Source[], schema?: JsonSchema): Source {
+  // Comark derives both path and stem from the key, so mount distinct prefixes before deduplication.
+  const first = children[0]?.prefix
+  const prefix = children.every(child => child.prefix === first) ? first : undefined
+  const mounts = children.map((child) => {
+    const dir = prefix ? '' : child.prefix?.replace(/^\/+|\/+$/g, '')
+    return { child, base: dir ? `${dir}/` : '' }
+  })
+
+  async function locate(key: string, removed?: Source): Promise<{ child: Source, childKey: string } | undefined> {
+    for (const { child, base } of mounts) {
+      if (child === removed || !key.startsWith(base)) continue
+      const childKey = key.slice(base.length)
+      if ((await child.keys()).includes(childKey)) {
+        return { child, childKey }
       }
     }
     return undefined
   }
 
   return {
+    prefix,
     ...(schema ? { schema } : {}),
     async keys() {
       const seen = new Set<string>()
-      const all: string[] = []
-      for (const child of children) {
+      for (const { child, base } of mounts) {
         for (const key of await child.keys()) {
-          if (seen.has(key)) continue
-          seen.add(key)
-          all.push(key)
+          seen.add(base + key)
         }
       }
-      return all
+      return [...seen]
     },
     async getItem(key: string) {
       const hit = await locate(key)
@@ -82,15 +65,18 @@ function mergeSources(children: Source[], schema?: JsonSchema): PrefixedSource {
       if (!hit) return null
       return hit.child.getItemRaw?.(hit.childKey)
     },
-    async prefixOf(key: string) {
-      return (await locate(key))?.child.prefix
-    },
     watch: children.some(c => c.watch)
       ? async (cb) => {
         // Child `watch()` may resolve its unwatch function asynchronously.
-        const stops = await Promise.all(children.map((child) => {
+        const stops = await Promise.all(mounts.map(({ child, base }) => {
           if (!child.watch) return () => {}
-          return child.watch((event, key) => cb(event, key))
+          return child.watch(async (event, key) => {
+            const mounted = base + key
+            if (event === 'remove' && await locate(mounted, child)) {
+              return cb('update', mounted)
+            }
+            return cb(event, mounted)
+          })
         }))
         return () => stops.forEach(stop => stop())
       }
