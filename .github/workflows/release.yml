@@ -93,9 +93,7 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
-      - run: npm i -g --force corepack && corepack enable
-        env:
-          COREPACK_DEFAULT_TO_LATEST: 0
+      - run: corepack enable
       # prepack runs nuxt-module-build, which needs postinstall binaries
       # (esbuild, etc.) that uppt/pack's --ignore-scripts install skips.
       - run: pnpm install --frozen-lockfile
