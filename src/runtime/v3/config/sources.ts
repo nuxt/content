@@ -32,9 +32,9 @@ function mergeSources(children: Source[], schema?: JsonSchema): Source {
     return { child, base: dir ? `${dir}/` : '' }
   })
 
-  async function locate(key: string): Promise<{ child: Source, childKey: string } | undefined> {
+  async function locate(key: string, removed?: Source): Promise<{ child: Source, childKey: string } | undefined> {
     for (const { child, base } of mounts) {
-      if (!key.startsWith(base)) continue
+      if (child === removed || !key.startsWith(base)) continue
       const childKey = key.slice(base.length)
       if ((await child.keys()).includes(childKey)) {
         return { child, childKey }
@@ -70,7 +70,13 @@ function mergeSources(children: Source[], schema?: JsonSchema): Source {
         // Child `watch()` may resolve its unwatch function asynchronously.
         const stops = await Promise.all(mounts.map(({ child, base }) => {
           if (!child.watch) return () => {}
-          return child.watch((event, key) => cb(event, base + key))
+          return child.watch(async (event, key) => {
+            const mounted = base + key
+            if (event === 'remove' && await locate(mounted, child)) {
+              return cb('update', mounted)
+            }
+            return cb(event, mounted)
+          })
         }))
         return () => stops.forEach(stop => stop())
       }
