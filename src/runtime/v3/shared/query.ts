@@ -4,6 +4,7 @@ import type {
   QueryGroupFunction,
   QueryField,
   SourceQueryBuilder,
+  SourceQueryGroup,
 } from 'comark-content/database/utils/query'
 import type { Toc } from 'comark/plugins/toc'
 
@@ -83,6 +84,16 @@ function toQueryColumn(field: string): string {
   return COLUMN_ALIASES[field] ?? (field === 'path' ? field : `data.${field}`)
 }
 
+function wrapGroup<Row>(factory: QueryGroupFunction<Row>): QueryGroupFunction<Row> {
+  const wrap = (group: SourceQueryGroup<Row>): SourceQueryGroup<Row> => ({
+    _conditions: group._conditions,
+    where: (field, operator, value) => wrap(group.where(toQueryColumn(field), operator, value)),
+    andWhere: nested => wrap(group.andWhere(wrapGroup(nested))),
+    orWhere: nested => wrap(group.orWhere(wrapGroup(nested))),
+  })
+  return group => factory(wrap(group))
+}
+
 /**
  * v3 defaulted a Markdown page's `title`/`description` to its leading `h1` and the
  * paragraph after it (the `title-description` plugin's `meta.title`/`meta.description`), and
@@ -149,9 +160,9 @@ export function withFullFiles<Row, Data extends Record<string, any>>(
     skip: skip => wrap(qb.skip(skip)),
     limit: limit => wrap(qb.limit(limit)),
     where: (field, operator, value) => wrap(qb.where(toQueryColumn(field), operator, value)),
-    andWhere: groupFactory => wrap(qb.andWhere(groupFactory)),
-    orWhere: groupFactory => wrap(qb.orWhere(groupFactory)),
-    count: (field, distinct) => qb.count(field, distinct),
+    andWhere: groupFactory => wrap(qb.andWhere(wrapGroup(groupFactory))),
+    orWhere: groupFactory => wrap(qb.orWhere(wrapGroup(groupFactory))),
+    count: (field = '*', distinct) => qb.count(field === '*' ? field : toQueryColumn(field), distinct),
     async all() {
       const list = await qb.all()
       return Promise.all(list.map(item => hydrate(content, item)))
