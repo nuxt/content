@@ -94,3 +94,4 @@ Start the dev server with `npx nuxt dev` and open `http://localhost:3000`. When 
 - [Write content](/modules/content/guide/writing) with Markdown, YAML, and JSON files.
 - [Read content](/modules/content/guide/reading) to list pages and build navigation.
 - [Configure](/modules/content/configuration) the module.
+- Browse the [API](/modules/content/api) of every `@nuxt/content` entry.
