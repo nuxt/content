@@ -7,3 +7,12 @@ export interface ContentNavigationItem {
 
   [key: string]: unknown
 }
+
+export interface NavigationOptions {
+  /**
+   * Include directory index pages as children of their directory item.
+   *
+   * @default true
+   */
+  indexAsChild?: boolean
+}

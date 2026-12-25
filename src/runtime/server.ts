@@ -5,7 +5,7 @@ import { type GenerateSearchSectionsOptions, type Section, generateSearchSection
 import { fetchQuery } from './internal/api'
 import type { ContentEvent } from './internal/event'
 import { serverFetchContent } from '#content/server-fetch'
-import type { Collections, CollectionQueryBuilder, PageCollections, SurroundOptions, SQLOperator, QueryGroupFunction } from '@nuxt/content'
+import type { Collections, CollectionQueryBuilder, PageCollections, SurroundOptions, NavigationOptions, SQLOperator, QueryGroupFunction } from '@nuxt/content'
 
 export type { GenerateSearchSectionsOptions, Section } from './internal/search'
 export type { ContentEvent, RequestEvent } from './internal/event'
@@ -21,8 +21,8 @@ export const queryCollection = <T extends keyof Collections>(event: ContentEvent
   return collectionQueryBuilder<T>(collection, (collection, sql) => fetchQuery(event, collection, sql, serverFetchContent))
 }
 
-export function queryCollectionNavigation<T extends keyof PageCollections>(event: ContentEvent, collection: T, fields?: Array<keyof PageCollections[T]>) {
-  return chainablePromise(event, collection, qb => generateNavigationTree(qb, fields))
+export function queryCollectionNavigation<T extends keyof PageCollections>(event: ContentEvent, collection: T, fields?: Array<keyof PageCollections[T]>, options?: NavigationOptions) {
+  return chainablePromise(event, collection, qb => generateNavigationTree(qb, fields, options))
 }
 
 export function queryCollectionItemSurroundings<T extends keyof PageCollections>(event: ContentEvent, collection: T, path: string, opts?: SurroundOptions<keyof PageCollections[T]>) {
