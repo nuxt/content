@@ -599,4 +599,70 @@ describe('generateNavigationTree', () => {
       { title: 'Other', path: '/other', icon: 'i-other' },
     ])
   })
+
+  it.each([false, true])('omits duplicate index children when indexAsChild is false, child first: %s', async (childFirst) => {
+    const items = [
+      ...(childFirst
+        ? [
+            { title: 'Alpha', path: '/guide/alpha', stem: 'guide/alpha' },
+            { title: 'Guide', path: '/guide', stem: 'guide/index' },
+            { title: 'First', path: '/guide/topic/first', stem: 'guide/topic/first' },
+            { title: 'Topic', path: '/guide/topic', stem: 'guide/topic/index' },
+          ]
+        : [
+            { title: 'Guide', path: '/guide', stem: 'guide/index' },
+            { title: 'Alpha', path: '/guide/alpha', stem: 'guide/alpha' },
+            { title: 'Topic', path: '/guide/topic', stem: 'guide/topic/index' },
+            { title: 'First', path: '/guide/topic/first', stem: 'guide/topic/first' },
+          ]),
+      { title: 'Solo', path: '/solo', stem: 'solo/index' },
+    ] as PageCollectionItemBase[]
+
+    const tree = await generateNavigationTree(queryInOrder(items), [], { indexAsChild: false })
+    expect(tree).toEqual([
+      {
+        title: 'Guide',
+        path: '/guide',
+        stem: 'guide/index',
+        children: [
+          { title: 'Alpha', path: '/guide/alpha', stem: 'guide/alpha' },
+          {
+            title: 'Topic',
+            path: '/guide/topic',
+            stem: 'guide/topic/index',
+            children: [
+              { title: 'First', path: '/guide/topic/first', stem: 'guide/topic/first' },
+            ],
+          },
+        ],
+      },
+      {
+        title: 'Solo',
+        path: '/solo',
+        stem: 'solo/index',
+      },
+    ])
+  })
+
+  it('preserves directory config and extra fields when indexAsChild is false', async () => {
+    const items = [
+      { title: 'Guide Nav', path: '/guide/.navigation', stem: 'guide/.navigation', navigation: { icon: 'i-guide' } },
+      { title: 'Page', path: '/guide/page', stem: 'guide/page' },
+      { title: 'Guide Index', path: '/guide', stem: 'guide/index', description: 'Overview' },
+    ] as Array<PageCollectionItemBase & { description?: string }>
+
+    const tree = await generateNavigationTree(queryInOrder(items), ['description'], { indexAsChild: false })
+    expect(tree).toEqual([
+      {
+        title: 'Guide Nav',
+        path: '/guide',
+        stem: 'guide/index',
+        icon: 'i-guide',
+        description: 'Overview',
+        children: [
+          { title: 'Page', path: '/guide/page', stem: 'guide/page' },
+        ],
+      },
+    ])
+  })
 })
