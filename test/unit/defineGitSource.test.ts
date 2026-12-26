@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { defineGitSource } from '../../src/utils/source'
+import { downloadGitRepository } from '../../src/utils/git'
 
 vi.mock('../../src/utils/git', () => ({
   downloadGitRepository: vi.fn(),
@@ -12,6 +13,23 @@ async function resolveCwd(repository: string | Record<string, unknown>) {
 }
 
 describe('defineGitSource', () => {
+  it.each([
+    ['https://git.example.com/repo.git', 'https://git.example.com/repo.git', 'main'],
+    ['https://git.example.com/org/repo', 'https://git.example.com/org/repo', 'main'],
+    ['https://host/scm/org/repo.git', 'https://host/scm/org/repo.git', 'main'],
+    ['https://host/scm/org/repo', 'https://host/scm/org/repo', 'main'],
+    ['https://host/org/re%23po.git', 'https://host/org/re%23po.git', 'main'],
+    ['https://host/scm/org/re%3Fpo.git', 'https://host/scm/org/re%3Fpo.git', 'main'],
+    ['https://host/projects/ORG/repos/re%70o/browse', 'https://host/ORG/re%70o', 'main'],
+    ['https://host/users/org/repos/re%23po/browse?at=dev', 'https://host/~org/re%23po', 'dev'],
+    ['https://host/scm/org/re%2523po/tree/dev', 'https://host/org/re%2523po', 'dev'],
+    ['https://host/org/re%23po/tree/dev', 'https://host/org/re%23po', 'dev'],
+    ['https://github.com/nuxt/cli/tree/dev/example.git', 'https://github.com/nuxt/cli', 'dev'],
+  ])('preserves the repository suffix in %s', async (url, expected, branch) => {
+    const cwd = await resolveCwd(url)
+    expect(downloadGitRepository).toHaveBeenLastCalledWith(expected, cwd, undefined, { branch })
+  })
+
   it('keys the checkout directory on the resolved ref', async () => {
     expect(await resolveCwd('https://github.com/nuxt/cli/tree/main'))
       .toBe('/root/.data/content/github.com-nuxt-cli-main')

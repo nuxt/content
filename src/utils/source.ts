@@ -67,10 +67,19 @@ export function defineGitSource(source: CollectionSource): ResolvedCollectionSou
       const repository = source?.repository && gitUrlParse(source.repository)
       if (repository) {
         const { protocol, host, full_name, ref } = repository
+        const path = withoutTrailingSlash(repository.pathname)
+        // git-url-parse keeps Bitbucket Server browser paths escaped, unlike clone URLs.
+        const encodedName = repository.source === 'bitbucket-server' && /\/(?:projects|users)\/[^/]+\/repos\//.test(path)
+          ? full_name
+          : full_name.split('/').map(encodeURIComponent).join('/')
+        // Bitbucket Server omits the /scm prefix from full_name.
+        const clonePath = [`/${full_name}`, `/${full_name}.git`, `/scm/${full_name}`, `/scm/${full_name}.git`].includes(decodeURIComponent(path))
+          ? path
+          : `/${encodedName}`
         source = {
           ...source,
           repository: {
-            url: `${protocol}://${host}/${full_name}`,
+            url: `${protocol}://${host}${clonePath}`,
             branch: ref || 'main',
           },
         }
