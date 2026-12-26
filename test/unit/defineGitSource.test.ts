@@ -20,6 +20,9 @@ describe('defineGitSource', () => {
     ['https://host/scm/org/repo', 'https://host/scm/org/repo', 'main'],
     ['https://host/org/re%23po.git', 'https://host/org/re%23po.git', 'main'],
     ['https://host/scm/org/re%3Fpo.git', 'https://host/scm/org/re%3Fpo.git', 'main'],
+    ['https://host/projects/ORG/repos/re%70o/browse', 'https://host/ORG/re%70o', 'main'],
+    ['https://host/users/org/repos/re%23po/browse?at=dev', 'https://host/~org/re%23po', 'dev'],
+    ['https://host/scm/org/re%2523po/tree/dev', 'https://host/org/re%2523po', 'dev'],
     ['https://host/org/re%23po/tree/dev', 'https://host/org/re%23po', 'dev'],
     ['https://github.com/nuxt/cli/tree/dev/example.git', 'https://github.com/nuxt/cli', 'dev'],
   ])('preserves the repository suffix in %s', async (url, expected, branch) => {
