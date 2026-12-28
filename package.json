@@ -70,7 +70,7 @@
     "db0": "^0.4.2",
     "defu": "^6.1.7",
     "destr": "^2.0.5",
-    "git-url-parse": "^16.1.1",
+    "git-url-parse": "^17.0.1",
     "h3": "^1.15.11",
     "hookable": "^6.1.2",
     "isomorphic-git": "^1.45.14",

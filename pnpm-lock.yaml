@@ -251,8 +251,8 @@ importers:
         specifier: ^2.0.5
         version: 2.0.5
       git-url-parse:
-        specifier: ^16.1.1
-        version: 16.1.1
+        specifier: ^17.0.1
+        version: 17.0.1
       h3:
         specifier: ^1.15.11
         version: 1.15.11
@@ -6512,8 +6512,14 @@ packages:
   git-up@8.1.1:
     resolution: {integrity: sha512-FDenSF3fVqBYSaJoYy1KSc2wosx0gCvKP+c+PRBht7cAaiCeQlBtfBDX9vgnNOHmdePlSFITVcn4pFfcgNvx3g==}
 
+  git-up@9.0.0:
+    resolution: {integrity: sha512-fWZCHJLfTUT27z8R3Sz4eBiD91oIqHjUIRdH4I+Rl7SyN6Wt3r2Q2SvUQVsueLwjJFBe47J5u0ndnYqYtl/VxQ==}
+
   git-url-parse@16.1.1:
     resolution: {integrity: sha512-LsklVS3TuMUSNSIpD71rU2tSNo7fOf9SDp6QJzUoN8R3KZZH/nVFn7q5kZIY7g0URpFIy4WcxluCc2Y0x2k38A==}
+
+  git-url-parse@17.0.1:
+    resolution: {integrity: sha512-URB/y9ncLSu65Bl+TjGEmtMKXs2QZtPa6czGF6NteyKyKnDzNFftlzdd1wO2JIkoMPTwRe5bHr0sU4A//igTRg==}
 
   github-from-package@0.0.0:
     resolution: {integrity: sha512-SyHy3T1v2NUXn29OsWdxmK6RwHD+vkj3v8en8AOBZ1wBQ/hCAQ5bAQTD02kW4W9tUp/3Qh6J8r9EvntiyCmOOw==}
@@ -7858,6 +7864,10 @@ packages:
 
   parse-statements@1.0.11:
     resolution: {integrity: sha512-HlsyYdMBnbPQ9Jr/VgJ1YF4scnldvJpJxCVx6KgqPL4dxppsWrJHCIIxQXMJrqGnsRkNPATbeMJ8Yxu7JMsYcA==}
+
+  parse-url@11.2.2:
+    resolution: {integrity: sha512-TvI5yJtUFdNqWUB1hPLhsMdlIyYLSot7nEMQ//QmK/1p/D8I5kQt57DTSdJL30eKUgzdAsNVma9Z4WxtwySbZw==}
+    engines: {node: '>=14.13.0'}
 
   parse-url@9.2.0:
     resolution: {integrity: sha512-bCgsFI+GeGWPAvAiUv63ZorMeif3/U0zaXABGJbOWt5OH2KCaPHF6S+0ok4aqM9RuIPGyZdx9tR9l13PsW4AYQ==}
@@ -17363,9 +17373,18 @@ snapshots:
       is-ssh: 1.4.1
       parse-url: 9.2.0
 
+  git-up@9.0.0:
+    dependencies:
+      is-ssh: 1.4.1
+      parse-url: 11.2.2
+
   git-url-parse@16.1.1:
     dependencies:
       git-up: 8.1.1
+
+  git-url-parse@17.0.1:
+    dependencies:
+      git-up: 9.0.0
 
   github-from-package@0.0.0: {}
 
@@ -20156,6 +20175,10 @@ snapshots:
       protocols: 2.0.2
 
   parse-statements@1.0.11: {}
+
+  parse-url@11.2.2:
+    dependencies:
+      parse-path: 7.1.0
 
   parse-url@9.2.0:
     dependencies:
