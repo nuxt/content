@@ -1,12 +1,11 @@
 import type { DatabaseAdapter } from '@nuxt/content'
 
-export const HEARTBEAT_ID = 'heartbeat'
+export const HEARTBEAT_ID = '__nuxt_content_heartbeat__'
 /** Heartbeat value of a prefix that is being pruned */
 export const PRUNED = 'pruned'
 
 export async function readHeartbeat(db: DatabaseAdapter, infoTable: string): Promise<string | undefined> {
-  // Collection tables have no `structureVersion`, even if one of their rows has this id
-  const row = await db.first<{ version: string }>(`SELECT version FROM ${infoTable} WHERE id = ? AND "structureVersion" = ''`, [HEARTBEAT_ID])
+  const row = await db.first<{ version: string }>(`SELECT version FROM ${infoTable} WHERE id = ?`, [HEARTBEAT_ID])
   return row?.version
 }
 
