@@ -355,7 +355,7 @@ describe('generateCollectionTableDefinition', () => {
         { columns: ['slug'], unique: true },
         { columns: ['slug'], name: 'idx_custom' },
       ],
-    }), { tablePrefix: '_preview_' })!
+    }), '_preview_')!
     const sql = generateCollectionTableDefinition(collection)
 
     expect(sql).toContain('CREATE UNIQUE INDEX IF NOT EXISTS _preview_idx_posts_slug ON _preview_posts ("slug");')

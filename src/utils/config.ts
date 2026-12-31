@@ -76,7 +76,7 @@ export async function loadContentConfig(nuxt: Nuxt, options?: ModuleOptions) {
   }
 
   const tablePrefix = resolveTablePrefix(options?.tablePrefix)
-  const collections = resolveCollections(finalCollectionsConfig, { tablePrefix })
+  const collections = resolveCollections(finalCollectionsConfig, tablePrefix)
 
   return { collections, tablePrefix }
 }

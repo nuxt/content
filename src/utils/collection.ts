@@ -11,7 +11,7 @@ import { formatDate, formatDateTime } from './content/transformers/utils'
 export const DEFAULT_TABLE_PREFIX = '_content_'
 
 export function resolveTablePrefix(prefix?: string) {
-  if (prefix === undefined || prefix === '') {
+  if (!prefix) {
     return DEFAULT_TABLE_PREFIX
   }
   if (!/^[a-z_]\w*$/i.test(prefix)) {
@@ -77,14 +77,7 @@ export function defineCollectionSource(source: CustomCollectionSource): Resolved
   }
 }
 
-export interface ResolveCollectionOptions {
-  /**
-   * Prefix of the collection table name, already validated with `resolveTablePrefix`
-   */
-  tablePrefix?: string
-}
-
-export function resolveCollection(name: string, collection: DefinedCollection, opts: ResolveCollectionOptions = {}): ResolvedCollection | undefined {
+export function resolveCollection(name: string, collection: DefinedCollection, tablePrefix?: string): ResolvedCollection | undefined {
   if (/^[a-z_]\w*$/i.test(name) === false) {
     logger.warn([
       `Collection name "${name}" is invalid. Collection names must be valid JavaScript identifiers. This collection will be ignored.`,
@@ -97,12 +90,12 @@ export function resolveCollection(name: string, collection: DefinedCollection, o
     ...collection,
     name,
     type: collection.type || 'page',
-    tableName: getTableName(name, opts.tablePrefix),
+    tableName: getTableName(name, tablePrefix),
     private: name === 'info',
   }
 }
 
-export function resolveCollections(collections: Record<string, DefinedCollection>, opts: ResolveCollectionOptions = {}): ResolvedCollection[] {
+export function resolveCollections(collections: Record<string, DefinedCollection>, tablePrefix?: string): ResolvedCollection[] {
   collections.info = {
     type: 'data',
     source: undefined,
@@ -112,7 +105,7 @@ export function resolveCollections(collections: Record<string, DefinedCollection
   }
 
   return Object.entries(collections)
-    .map(([name, collection]) => resolveCollection(name, collection, opts))
+    .map(([name, collection]) => resolveCollection(name, collection, tablePrefix))
     .filter(Boolean) as ResolvedCollection[]
 }
 

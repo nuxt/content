@@ -21,7 +21,7 @@ describe('tablePrefix', () => {
     const collections = resolveCollections({
       docs: defineCollection({ type: 'page', source: '**' }),
       authors: defineCollection({ type: 'data', source: 'authors/*.yml' }),
-    }, { tablePrefix: '_preview_main_' })
+    }, '_preview_main_')
 
     expect(Object.fromEntries(collections.map(c => [c.name, c.tableName]))).toEqual({
       docs: '_preview_main_docs',
