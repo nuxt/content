@@ -70,8 +70,10 @@ const checkDatabaseIntegrity = new Map<string, boolean>()
 const integrityCheckPromise = new Map<string, Promise<void> | null>()
 export async function checkAndImportDatabaseIntegrity(event: ContentEvent, collection: string, config: RuntimeConfig['content']): Promise<void> {
   if (!shouldMaintainSharedDatabase(config)) {
-    // Concurrent requests wait for a running maintenance: it may invalidate the integrity cache
-    await maintenance
+    // A running maintenance may invalidate the integrity cache
+    if (maintenance) {
+      await maintenance
+    }
     return _checkAndImportDatabaseIntegrityCached(event, collection, config)
   }
 
@@ -79,6 +81,9 @@ export async function checkAndImportDatabaseIntegrity(event: ContentEvent, colle
     // Retry on the next request rather than in an hour
     nextMaintenanceAt = 0
     console.warn('[@nuxt/content] Failed to check whether the content tables were pruned', error)
+  }).then(() => {
+    // Workers can't await a promise from a request that has ended
+    maintenance = undefined
   })
   await maintenance
 

@@ -1,3 +1,5 @@
+// @vitest-environment node
+import { promiseHooks } from 'node:v8'
 import Database from 'better-sqlite3'
 import { PGlite } from '@electric-sql/pglite'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -82,6 +84,22 @@ describe('checkAndImportDatabaseIntegrity with pruneUnusedPrefixes', () => {
     sqlite.exec('DROP TABLE _a_docs')
     await query()
     expect(exists('_a_docs')).toBe(true)
+  })
+
+  test('never awaits a promise of a previous request', async () => {
+    const previous = new WeakSet<Promise<unknown>>()
+    const stopRecording = promiseHooks.onInit(promise => previous.add(promise))
+    await query()
+    stopRecording()
+
+    let awaited = 0
+    const stop = promiseHooks.onInit((_, parent) => {
+      if (parent && previous.has(parent)) awaited++
+    })
+    const next = query()
+    stop()
+    await next
+    expect(awaited).toBe(0)
   })
 
   test('keeps the info table when the heartbeat can\'t be written', async () => {
