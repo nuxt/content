@@ -183,8 +183,15 @@ describe('dropContentTables', () => {
     expect(await localTables()).toEqual(['_development_cache', '_preview_feat_x_docs', '_preview_feat_x_info', '_preview_feat_x_old'])
   })
 
-  it('never drops the development cache', async () => {
-    await local.dropContentTables('_', ['development_cache', 'info'])
+  it('keeps the development cache with a `_` prefix', async () => {
+    local.exec('CREATE TABLE _docs (id TEXT)')
+    await local.dropContentTables('_', ['docs', 'info'])
+    expect(await localTables()).toEqual(['_development_cache'])
+  })
+
+  it('drops the previous tables when only the case of the prefix changed', async () => {
+    local.exec('CREATE TABLE _preview_docs (id TEXT)')
+    await local.dropContentTables('_PREVIEW_', ['docs', 'info'])
     expect(await localTables()).toEqual(['_development_cache'])
   })
 })
