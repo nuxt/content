@@ -353,13 +353,13 @@ describe('generateCollectionTableDefinition', () => {
       }),
       indexes: [
         { columns: ['slug'], unique: true },
-        { columns: ['slug'], name: 'idx_custom' },
+        { columns: ['slug'], name: 'posts' },
       ],
     }), '_preview_')!
     const sql = generateCollectionTableDefinition(collection)
 
-    expect(sql).toContain('CREATE UNIQUE INDEX IF NOT EXISTS _preview_idx_posts_slug ON _preview_posts ("slug");')
-    expect(sql).toContain('CREATE INDEX IF NOT EXISTS _preview_idx_custom ON _preview_posts ("slug");')
+    expect(sql).toContain('CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_slug_preview_ ON _preview_posts ("slug");')
+    expect(sql).toContain('CREATE INDEX IF NOT EXISTS posts_preview_ ON _preview_posts ("slug");')
   })
 
   test('Index on id column', () => {

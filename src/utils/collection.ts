@@ -287,10 +287,10 @@ export function generateCollectionInsert(collection: ResolvedCollection, data: P
  * Ensures name is within database limits (PostgreSQL 63 char limit)
  */
 function generateIndexName(collection: ResolvedCollection, index: { name?: string, columns: string[] }): string {
-  // Index names are unique per database, not per table
+  // Index names are unique per database, and can't be the name of a table
   const prefix = collection.tableName.slice(0, -collection.name.length)
   const name = index.name || `idx_${collection.name}_${index.columns.join('_')}`
-  const base = prefix === DEFAULT_TABLE_PREFIX ? name : `${prefix}${name}`
+  const base = prefix === DEFAULT_TABLE_PREFIX ? name : `${name}${prefix}`
 
   // Limit to 63 characters (PostgreSQL limit, most restrictive common limit)
   // SQLite allows 1024, D1 follows SQLite
