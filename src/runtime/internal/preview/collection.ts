@@ -2,7 +2,7 @@ import { minimatch } from 'minimatch'
 import { joinURL, withoutLeadingSlash } from 'ufo'
 import type { JsonSchema7ObjectType } from 'zod-to-json-schema'
 import { hash } from 'ohash'
-import { getOrderedSchemaKeys } from '../schema'
+import { getOrderedSchemaKeys, toSQLNumber } from '../schema'
 import { formatDate, formatDateTime, parseSourceBase } from './utils'
 import { withoutPrefixNumber, withoutRoot } from './files'
 import type { CollectionInfo, ResolvedCollectionSource } from '@nuxt/content'
@@ -144,6 +144,9 @@ function computeValuesBasedOnCollectionSchema(collection: CollectionInfo, data: 
     }
     else if (type === 'boolean') {
       values.push(valueToInsert !== 'NULL' ? !!valueToInsert : valueToInsert)
+    }
+    else if (type === 'number') {
+      values.push(toSQLNumber(valueToInsert))
     }
     else {
       values.push(valueToInsert)

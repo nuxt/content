@@ -1,6 +1,6 @@
 import { hash } from 'ohash'
 import type { Collection, ResolvedCollection, CollectionSource, DefinedCollection, ResolvedCollectionSource, CustomCollectionSource, ResolvedCustomCollectionSource } from '../types/collection'
-import { getOrderedSchemaKeys, describeProperty, getCollectionFieldsTypes, NUMBER_SQL_TYPE } from '../runtime/internal/schema'
+import { getOrderedSchemaKeys, describeProperty, getCollectionFieldsTypes, NUMBER_SQL_TYPE, toSQLNumber } from '../runtime/internal/schema'
 import type { Draft07, ParsedContentFile } from '../types'
 import { defineLocalSource, defineGitSource } from './source'
 import { emptyStandardSchema, mergeStandardSchema, metaStandardSchema, pageStandardSchema, infoStandardSchema, detectSchemaVendor, replaceComponentSchemas } from './schema'
@@ -177,9 +177,7 @@ export function generateCollectionInsert(collection: ResolvedCollection, data: P
       values.push(!!valueToInsert)
     }
     else if (property?.sqlType === NUMBER_SQL_TYPE) {
-      const number = Number(valueToInsert)
-      // `NaN` and `Infinity` are not valid SQL and would drop the whole document
-      values.push(Number.isFinite(number) ? number : 'NULL')
+      values.push(toSQLNumber(valueToInsert))
     }
     else if (property?.sqlType === 'DATE') {
       values.push(`'${formatDate(valueToInsert as string)}'`)

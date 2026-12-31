@@ -6,6 +6,7 @@ import { beforeAll, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import { z as z4 } from 'zod/v4'
 import { defineCollection, generateCollectionInsert, generateCollectionTableDefinition, resolveCollection } from '../../src/utils/collection'
+import { generateCollectionInsert as generatePreviewInsert } from '../../src/runtime/internal/preview/collection'
 import { initiateValidatorsContext } from '../../src/utils/dependencies'
 
 const databases = {
@@ -60,9 +61,15 @@ describe.each(Object.keys(databases) as Array<keyof typeof databases>)('number f
     expect(await db.all('SELECT id FROM _content_content WHERE ("price" = \'19.99\')')).toEqual([{ id: 'a' }])
   }, 60_000)
 
-  test('keeps a document whose number is invalid', async () => {
-    const { db } = await insert(schemas['zod v3'], [{ id: 'a', order: 'first', price: 1, rating: null }])
+  test.each(['first', '', ' ', true, []])('stores NULL for the invalid number %j and keeps the document', async (order) => {
+    const document = { stem: 'foo', extension: 'yml', meta: {}, order, price: '1.5', rating: null }
+    const { collection, db } = await insert(schemas['zod v3'], [{ id: 'a', ...document }])
+    // The preview writer has its own insert statement
+    await db.exec(generatePreviewInsert({ ...collection, schema: { ...collection.extendedSchema, definitions: { content: collection.extendedSchema.definitions.__SCHEMA__ } } } as never, { id: 'b', ...document }))
 
-    expect(await db.all('SELECT id, "order" FROM _content_content')).toEqual([{ id: 'a', order: null }])
+    expect(await db.all('SELECT id, "order", price FROM _content_content ORDER BY id')).toEqual([
+      { id: 'a', order: null, price: 1.5 },
+      { id: 'b', order: null, price: 1.5 },
+    ])
   }, 60_000)
 })

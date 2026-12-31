@@ -7,6 +7,16 @@ import type { Draft07, Draft07DefinitionProperty, Draft07DefinitionPropertyAllOf
  */
 export const NUMBER_SQL_TYPE = 'DOUBLE PRECISION'
 
+/**
+ * SQL literal of a number field. Values that are not a finite number become `NULL`,
+ * because `NaN` or a bare word is invalid SQL and the whole document would be lost.
+ */
+export function toSQLNumber(value: unknown): number | 'NULL' {
+  const isNumeric = typeof value === 'number' || value instanceof Date || (typeof value === 'string' && value.trim() !== '')
+  const number = isNumeric ? Number(value) : Number.NaN
+  return Number.isFinite(number) ? number : 'NULL'
+}
+
 const propertyTypes = {
   string: 'VARCHAR',
   number: NUMBER_SQL_TYPE,
