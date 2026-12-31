@@ -5,7 +5,8 @@ export const HEARTBEAT_ID = 'heartbeat'
 export const PRUNED = 'pruned'
 
 export async function readHeartbeat(db: DatabaseAdapter, infoTable: string): Promise<string | undefined> {
-  const row = await db.first<{ version: string }>(`SELECT version FROM ${infoTable} WHERE id = ?`, [HEARTBEAT_ID])
+  // Collection tables have no `structureVersion`, even if one of their rows has this id
+  const row = await db.first<{ version: string }>(`SELECT version FROM ${infoTable} WHERE id = ? AND "structureVersion" = ''`, [HEARTBEAT_ID])
   return row?.version
 }
 

@@ -98,6 +98,13 @@ describe('pruneUnusedPrefixes', () => {
     expect(tables()).toEqual(['_content_docs', '_content_info', '_preview_main_author_info', '_preview_main_docs', '_preview_main_info'])
   })
 
+  it('ignores a collection with a row that looks like a heartbeat', async () => {
+    await deploy('_preview_main_', ['docs'], NOW)
+    sqlite.exec(`CREATE TABLE _a_news_info (id TEXT, version TEXT); INSERT INTO _a_news_info VALUES ('heartbeat', '0'), ('docs', '1'); CREATE TABLE _a_news_docs (id TEXT)`)
+
+    expect(await prune()).toEqual([])
+  })
+
   it('resumes a prune that stopped halfway', async () => {
     await deploy('_preview_main_', ['docs'], NOW)
     await deploy('_preview_feat_', ['docs', 'authors'], NOW - 8 * DAY)
