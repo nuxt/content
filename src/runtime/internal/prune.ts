@@ -24,7 +24,6 @@ export const PRUNED = 'pruned'
 
 const IDENTIFIER = /^\w+$/
 const CHECKSUM_PREFIX = 'checksum_'
-const DEFAULT_TABLE_PREFIX = '_content_'
 
 export type DatabaseDialect = 'sqlite' | 'postgres'
 
@@ -119,10 +118,6 @@ export async function pruneUnusedPrefixes(db: DatabaseAdapter, { infoTable, maxA
       .map(row => String(row.id))
       .filter(id => id.startsWith(CHECKSUM_PREFIX))
       .map(id => prefix + id.slice(CHECKSUM_PREFIX.length))
-    if (prefix !== DEFAULT_TABLE_PREFIX) {
-      // Full-text search index of this prefix, see `search.ts`
-      collectionTables.push(`_fts_search${prefix}`)
-    }
 
     pruned++
     // Info table last: if a run stops halfway, the next one finds this prefix again

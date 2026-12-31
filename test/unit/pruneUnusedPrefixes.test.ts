@@ -72,10 +72,9 @@ describe('pruneUnusedPrefixes', () => {
   it('drops exactly the tables of unused prefixes', async () => {
     await deploy('_preview_main_', ['docs'], NOW)
     await deploy('_preview_feat_', ['docs', 'authors'], NOW - 8 * DAY)
-    sqlite.exec(`CREATE TABLE _fts_search_preview_feat_ (id TEXT)`)
 
     const dropped = await prune()
-    expect([...dropped].sort()).toEqual(['_fts_search_preview_feat_', '_preview_feat_authors', '_preview_feat_docs', '_preview_feat_info'])
+    expect([...dropped].sort()).toEqual(['_preview_feat_authors', '_preview_feat_docs', '_preview_feat_info'])
     // Info table last, so a prune that stops halfway can be resumed
     expect(dropped.at(-1)).toBe('_preview_feat_info')
     expect(tables()).toEqual(['_preview_main_docs', '_preview_main_info'])
