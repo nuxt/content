@@ -1,8 +1,16 @@
 import type { Draft07, Draft07DefinitionProperty, Draft07DefinitionPropertyAllOf, Draft07DefinitionPropertyAnyOf, Draft07DefinitionPropertyOneOf } from '@nuxt/content'
 
+/**
+ * SQL type of `number` and `integer` fields.
+ * PostgreSQL rounds decimals in `INT` columns and rejects values above 2^31, and drivers return
+ * `BIGINT` values as strings. Double precision is what a JavaScript number is, in every database.
+ */
+export const NUMBER_SQL_TYPE = 'DOUBLE PRECISION'
+
 const propertyTypes = {
   string: 'VARCHAR',
-  number: 'INT',
+  number: NUMBER_SQL_TYPE,
+  integer: NUMBER_SQL_TYPE,
   boolean: 'BOOLEAN',
   date: 'DATE',
   datetime: 'DATETIME',
@@ -138,7 +146,7 @@ export function getCollectionFieldsTypes(schema: Draft07) {
     else if (property.sqlType === 'DATE') {
       acc[key] = 'date'
     }
-    else if (property.sqlType === 'INT') {
+    else if (property.sqlType === NUMBER_SQL_TYPE) {
       acc[key] = 'number'
     }
     else {
