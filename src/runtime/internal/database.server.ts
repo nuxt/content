@@ -5,6 +5,7 @@ import { decompressSQLDump } from './dump'
 import { fetchDatabase } from './api'
 import type { ContentEvent } from './event'
 import { refineContentFields } from './collection'
+import { listTables, pruneUnusedPrefixes, refreshHeartbeat } from './prune'
 import type { DatabaseAdapter, RuntimeConfig } from '@nuxt/content'
 import { tables, checksums, checksumsStructure } from '#content/manifest'
 import localAdapter from '#content/local-adapter'
@@ -68,6 +69,32 @@ export default async function loadDatabaseAdapter(config: RuntimeConfig['content
 const checkDatabaseIntegrity = new Map<string, boolean>()
 const integrityCheckPromise = new Map<string, Promise<void>>()
 export async function checkAndImportDatabaseIntegrity(event: ContentEvent, collection: string, config: RuntimeConfig['content']): Promise<void> {
+  if (!shouldMaintainSharedDatabase(config)) {
+    // A running maintenance may invalidate the integrity cache
+    if (maintenance) {
+      await maintenance
+    }
+    return _checkAndImportDatabaseIntegrityCached(event, collection, config)
+  }
+
+  maintenance = reclaimTablesIfPruned(config).catch((error) => {
+    // Retry on the next request rather than in an hour
+    nextMaintenanceAt = 0
+    console.warn('[@nuxt/content] Failed to check whether the content tables were pruned', error)
+  }).then(() => {
+    // Workers can't await a promise from a request that has ended
+    maintenance = undefined
+  })
+  await maintenance
+
+  await _checkAndImportDatabaseIntegrityCached(event, collection, config)
+
+  await heartbeatAndPrune(config).catch((error) => {
+    console.warn('[@nuxt/content] Failed to prune unused table prefixes', error)
+  })
+}
+
+async function _checkAndImportDatabaseIntegrityCached(event: ContentEvent, collection: string, config: RuntimeConfig['content']): Promise<void> {
   if (checkDatabaseIntegrity.get(collection) !== false) {
     checkDatabaseIntegrity.set(collection, false)
     if (!integrityCheckPromise.has(collection)) {
@@ -185,6 +212,74 @@ async function _checkAndImportDatabaseIntegrity(event: ContentEvent, collection:
 
   const after = await db.first<{ version: string }>(`SELECT version FROM ${tables.info} WHERE id = ?`, [`checksum_${collection}`]).catch(() => ({ version: '' }))
   return after?.version === integrityVersion
+}
+
+let nextMaintenanceAt = 0
+let maintenance: Promise<void> | undefined
+
+function shouldMaintainSharedDatabase(config: RuntimeConfig['content']) {
+  const prune = config.pruneUnusedPrefixes
+  // Development and prerendering use the local database, which is never shared
+  if (!prune || import.meta.dev || ['nitro-prerender', 'nitro-dev'].includes(import.meta.preset as string)) {
+    return false
+  }
+
+  const now = Date.now()
+  if (now < nextMaintenanceAt) {
+    return false
+  }
+  // Refresh the heartbeat well within `maxAge`, so a deployment in use is never pruned
+  nextMaintenanceAt = now + Math.min(60 * 60 * 1000, prune.maxAge * 1000 / 4)
+  return true
+}
+
+/**
+ * Forget what was already imported when another deployment pruned the tables of this one
+ */
+async function reclaimTablesIfPruned(config: RuntimeConfig['content']) {
+  const db = await loadDatabaseAdapter(config)
+  const existing = await listTables(db, config.database.type)
+
+  if (existing.has(tables.info!.toLowerCase())) {
+    if (await refreshHeartbeat(db, tables.info!, Date.now())) {
+      // Checking the heartbeat and dropping a table are two statements, so a prune can still
+      // drop a table that was just imported again
+      for (const collection of Object.keys(tables)) {
+        if (!existing.has(tables[collection]!.toLowerCase())) {
+          await db.exec(`DELETE FROM ${tables.info} WHERE id = ? AND ready = true`, [`checksum_${collection}`])
+          checkDatabaseIntegrity.delete(collection)
+          integrityCheckPromise.delete(collection)
+        }
+      }
+      return
+    }
+    // Forgets every checksum, and stops the prune if it is still running
+    await db.exec(`DROP TABLE IF EXISTS ${tables.info}`)
+  }
+
+  checkDatabaseIntegrity.clear()
+  integrityCheckPromise.clear()
+}
+
+async function heartbeatAndPrune(config: RuntimeConfig['content']) {
+  const db = await loadDatabaseAdapter(config)
+  const now = Date.now()
+  // On the first run, the info table was only created by the import
+  if (!await refreshHeartbeat(db, tables.info!, now)) {
+    // Pruned since the check: take the tables back on the next request
+    nextMaintenanceAt = 0
+    return
+  }
+
+  const dropped = await pruneUnusedPrefixes(db, {
+    infoTable: tables.info!,
+    maxAge: (config.pruneUnusedPrefixes as { maxAge: number }).maxAge * 1000,
+    now,
+    databaseType: config.database.type,
+  })
+  if (dropped.length) {
+    console.info(`[@nuxt/content] Dropped the tables of unused table prefixes: ${dropped.join(', ')}`)
+  }
 }
 
 /**

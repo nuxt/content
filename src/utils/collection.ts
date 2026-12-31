@@ -1,15 +1,40 @@
 import { hash } from 'ohash'
 import type { Collection, ResolvedCollection, CollectionSource, DefinedCollection, ResolvedCollectionSource, CustomCollectionSource, ResolvedCustomCollectionSource } from '../types/collection'
 import { getOrderedSchemaKeys, describeProperty, getCollectionFieldsTypes } from '../runtime/internal/schema'
-import type { Draft07, ParsedContentFile } from '../types'
+import type { Draft07, ModuleOptions, ParsedContentFile } from '../types'
 import { defineLocalSource, defineGitSource } from './source'
 import { emptyStandardSchema, mergeStandardSchema, metaStandardSchema, pageStandardSchema, infoStandardSchema, detectSchemaVendor, replaceComponentSchemas } from './schema'
 import { logger } from './dev'
 import nuxtContentContext from './context'
 import { formatDate, formatDateTime } from './content/transformers/utils'
 
-export function getTableName(name: string) {
-  return `_content_${name}`
+export const DEFAULT_TABLE_PREFIX = '_content_'
+
+export function resolveTablePrefix(prefix?: string) {
+  if (!prefix) {
+    return DEFAULT_TABLE_PREFIX
+  }
+  if (!/^[a-z_]\w*$/i.test(prefix)) {
+    throw new Error(`[@nuxt/content] Invalid \`tablePrefix\` "${prefix}": it must start with a letter or an underscore and only contain letters, digits and underscores.`)
+  }
+  return prefix
+}
+
+const DEFAULT_PRUNE_MAX_AGE = 7 * 24 * 60 * 60
+
+export function resolvePruneUnusedPrefixes(tablePrefix: string, option: ModuleOptions['pruneUnusedPrefixes'] = tablePrefix !== DEFAULT_TABLE_PREFIX): false | { maxAge: number } {
+  if (!option) {
+    return false
+  }
+  const maxAge = option === true ? DEFAULT_PRUNE_MAX_AGE : (option.maxAge ?? DEFAULT_PRUNE_MAX_AGE)
+  if (!Number.isFinite(maxAge) || maxAge < 60 * 60) {
+    throw new Error(`[@nuxt/content] Invalid \`pruneUnusedPrefixes.maxAge\` "${maxAge}": it must be a number of seconds, at least 3600 (one hour).`)
+  }
+  return { maxAge }
+}
+
+export function getTableName(name: string, prefix: string = DEFAULT_TABLE_PREFIX) {
+  return `${prefix}${name}`
 }
 
 export function defineCollection<T>(collection: Collection<T>): DefinedCollection {
@@ -52,7 +77,7 @@ export function defineCollectionSource(source: CustomCollectionSource): Resolved
   }
 }
 
-export function resolveCollection(name: string, collection: DefinedCollection): ResolvedCollection | undefined {
+export function resolveCollection(name: string, collection: DefinedCollection, tablePrefix?: string): ResolvedCollection | undefined {
   if (/^[a-z_]\w*$/i.test(name) === false) {
     logger.warn([
       `Collection name "${name}" is invalid. Collection names must be valid JavaScript identifiers. This collection will be ignored.`,
@@ -65,12 +90,12 @@ export function resolveCollection(name: string, collection: DefinedCollection): 
     ...collection,
     name,
     type: collection.type || 'page',
-    tableName: getTableName(name),
+    tableName: getTableName(name, tablePrefix),
     private: name === 'info',
   }
 }
 
-export function resolveCollections(collections: Record<string, DefinedCollection>): ResolvedCollection[] {
+export function resolveCollections(collections: Record<string, DefinedCollection>, tablePrefix?: string): ResolvedCollection[] {
   collections.info = {
     type: 'data',
     source: undefined,
@@ -80,7 +105,7 @@ export function resolveCollections(collections: Record<string, DefinedCollection
   }
 
   return Object.entries(collections)
-    .map(([name, collection]) => resolveCollection(name, collection))
+    .map(([name, collection]) => resolveCollection(name, collection, tablePrefix))
     .filter(Boolean) as ResolvedCollection[]
 }
 
@@ -268,8 +293,11 @@ export function generateCollectionInsert(collection: ResolvedCollection, data: P
  * Generate a safe index name following SQL naming conventions
  * Ensures name is within database limits (PostgreSQL 63 char limit)
  */
-function generateIndexName(collectionName: string, columns: string[]): string {
-  const base = `idx_${collectionName}_${columns.join('_')}`
+function generateIndexName(collection: ResolvedCollection, index: { name?: string, columns: string[] }): string {
+  // Index names are unique per database, and can't be the name of a table
+  const prefix = collection.tableName.slice(0, -collection.name.length)
+  const name = index.name || `idx_${collection.name}_${index.columns.join('_')}`
+  const base = prefix === DEFAULT_TABLE_PREFIX ? name : `${name}${prefix}`
 
   // Limit to 63 characters (PostgreSQL limit, most restrictive common limit)
   // SQLite allows 1024, D1 follows SQLite
@@ -305,7 +333,7 @@ export function generateCollectionIndexStatements(collection: ResolvedCollection
     }
 
     // Generate index name
-    const indexName = index.name || generateIndexName(collection.name, index.columns)
+    const indexName = generateIndexName(collection, index)
 
     // Quote column names for SQL safety
     const quotedColumns = index.columns.map(col => `"${col}"`).join(', ')

@@ -179,11 +179,12 @@ export async function getLocalDatabase(database: SqliteDatabaseConfig | D1Databa
     }
   }
 
-  const dropContentTables = async () => {
-    const tables = await db.prepare('SELECT name FROM sqlite_master WHERE type = ? AND name LIKE ?')
-      .all('table', '_content_%') as { name: string }[]
-    for (const { name } of tables) {
-      db.exec(`DROP TABLE ${name}`)
+  const dropContentTables = async (prefix: string, collections: string[]) => {
+    // The info table lists the collections of the previous build, some may have been removed since
+    const previous = await db.prepare(`SELECT id FROM ${prefix}info`).all().catch(() => []) as { id: string }[]
+    const names = new Set([...collections, ...previous.map(({ id }) => id.replace(/^checksum_/, ''))])
+    for (const name of names) {
+      await db.exec(`DROP TABLE IF EXISTS ${prefix}${name}`)
     }
   }
 

@@ -344,6 +344,24 @@ describe('generateCollectionTableDefinition', () => {
     expect(sql).toContain('CREATE INDEX IF NOT EXISTS idx_custom_author_date ON _content_posts ("author", "publishedAt");')
   })
 
+  test('Index names include a custom table prefix', () => {
+    const collection = resolveCollection('posts', defineCollection({
+      type: 'page',
+      source: 'blog/**',
+      schema: z.object({
+        slug: z.string(),
+      }),
+      indexes: [
+        { columns: ['slug'], unique: true },
+        { columns: ['slug'], name: 'posts' },
+      ],
+    }), '_preview_')!
+    const sql = generateCollectionTableDefinition(collection)
+
+    expect(sql).toContain('CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_slug_preview_ ON _preview_posts ("slug");')
+    expect(sql).toContain('CREATE INDEX IF NOT EXISTS posts_preview_ ON _preview_posts ("slug");')
+  })
+
   test('Index on id column', () => {
     const collection = resolveCollection('posts', defineCollection({
       type: 'page',

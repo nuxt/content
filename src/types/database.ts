@@ -20,7 +20,7 @@ export interface LocalDevelopmentDatabase {
   insertDevelopmentCache(id: string, value: string, checksum: string): Promise<void>
   insertDevelopmentCacheBatch(entries: CacheEntry[]): Promise<void>
   deleteDevelopmentCache(id: string): Promise<void>
-  dropContentTables(): void
+  dropContentTables(prefix: string, collections: string[]): Promise<void>
   exec(sql: string): void
   close(): void
   database?: Connector

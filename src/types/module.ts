@@ -69,6 +69,24 @@ export interface ModuleOptions {
    */
   database: D1DatabaseConfig | SqliteDatabaseConfig | PostgreSQLDatabaseConfig | LibSQLDatabaseConfig | PGliteDatabaseConfig
   /**
+   * Prefix of every table created in the database, to share one between several deployments.
+   * Only read at build time.
+   * @default '_content_'
+   */
+  tablePrefix?: string
+  /**
+   * Drop the tables of the other `tablePrefix` in the database once unused for `maxAge`.
+   * Only affects deployments that have it enabled too.
+   * @default true with a custom `tablePrefix`, false otherwise
+   */
+  pruneUnusedPrefixes?: boolean | {
+    /**
+     * In seconds
+     * @default 604800 (7 days)
+     */
+    maxAge?: number
+  }
+  /**
    * Preview mode configuration
    * @default {}
    */
@@ -233,6 +251,7 @@ export interface RuntimeConfig {
     database: D1DatabaseConfig | SqliteDatabaseConfig | PostgreSQLDatabaseConfig | PGliteDatabaseConfig | LibSQLDatabaseConfig
     localDatabase: SqliteDatabaseConfig | PGliteDatabaseConfig | LibSQLDatabaseConfig
     integrityCheck: boolean
+    pruneUnusedPrefixes: false | { maxAge: number }
   }
 }
 
