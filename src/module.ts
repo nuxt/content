@@ -267,7 +267,7 @@ export default defineNuxtModule<ModuleOptions>({
         database: options.database,
         localDatabase: options._localDatabase!,
         integrityCheck: true,
-        pruneUnusedPrefixes: resolvePruneUnusedPrefixes(options.pruneUnusedPrefixes),
+        pruneUnusedPrefixes: resolvePruneUnusedPrefixes(tablePrefix, options.pruneUnusedPrefixes),
       } as never
     })
 

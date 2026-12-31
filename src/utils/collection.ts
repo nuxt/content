@@ -22,7 +22,7 @@ export function resolveTablePrefix(prefix?: string) {
 
 const DEFAULT_PRUNE_MAX_AGE = 7 * 24 * 60 * 60
 
-export function resolvePruneUnusedPrefixes(option: ModuleOptions['pruneUnusedPrefixes']): false | { maxAge: number } {
+export function resolvePruneUnusedPrefixes(tablePrefix: string, option: ModuleOptions['pruneUnusedPrefixes'] = tablePrefix !== DEFAULT_TABLE_PREFIX): false | { maxAge: number } {
   if (!option) {
     return false
   }

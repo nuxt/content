@@ -134,20 +134,21 @@ describe('pruneUnusedPrefixes', () => {
 })
 
 describe('resolvePruneUnusedPrefixes', () => {
-  it('is disabled by default', () => {
-    expect(resolvePruneUnusedPrefixes(undefined)).toBe(false)
-    expect(resolvePruneUnusedPrefixes(false)).toBe(false)
+  it('is enabled by default with a custom prefix only', () => {
+    expect(resolvePruneUnusedPrefixes('_preview_')).toEqual({ maxAge: 604800 })
+    expect(resolvePruneUnusedPrefixes('_content_')).toBe(false)
   })
 
-  it('defaults to 7 days', () => {
-    expect(resolvePruneUnusedPrefixes(true)).toEqual({ maxAge: 604800 })
-    expect(resolvePruneUnusedPrefixes({})).toEqual({ maxAge: 604800 })
-    expect(resolvePruneUnusedPrefixes({ maxAge: 86400 })).toEqual({ maxAge: 86400 })
+  it('can be configured', () => {
+    expect(resolvePruneUnusedPrefixes('_preview_', false)).toBe(false)
+    expect(resolvePruneUnusedPrefixes('_preview_', {})).toEqual({ maxAge: 604800 })
+    expect(resolvePruneUnusedPrefixes('_preview_', { maxAge: 86400 })).toEqual({ maxAge: 86400 })
+    expect(resolvePruneUnusedPrefixes('_content_', true)).toEqual({ maxAge: 604800 })
   })
 
   it('rejects a max age under one hour', () => {
-    expect(() => resolvePruneUnusedPrefixes({ maxAge: 60 })).toThrow('pruneUnusedPrefixes.maxAge')
-    expect(() => resolvePruneUnusedPrefixes({ maxAge: Number.NaN })).toThrow('pruneUnusedPrefixes.maxAge')
+    expect(() => resolvePruneUnusedPrefixes('_preview_', { maxAge: 60 })).toThrow('pruneUnusedPrefixes.maxAge')
+    expect(() => resolvePruneUnusedPrefixes('_preview_', { maxAge: Number.NaN })).toThrow('pruneUnusedPrefixes.maxAge')
   })
 })
 

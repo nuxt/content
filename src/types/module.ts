@@ -76,8 +76,8 @@ export interface ModuleOptions {
   tablePrefix?: string
   /**
    * Drop the tables of the other `tablePrefix` in the database once unused for `maxAge`.
-   * Only affects deployments that enable it too.
-   * @default false
+   * Only affects deployments that have it enabled too.
+   * @default true with a custom `tablePrefix`, false otherwise
    */
   pruneUnusedPrefixes?: boolean | {
     /**
