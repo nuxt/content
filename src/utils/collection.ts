@@ -293,8 +293,11 @@ export function generateCollectionInsert(collection: ResolvedCollection, data: P
  * Generate a safe index name following SQL naming conventions
  * Ensures name is within database limits (PostgreSQL 63 char limit)
  */
-function generateIndexName(collectionName: string, columns: string[]): string {
-  const base = `idx_${collectionName}_${columns.join('_')}`
+function generateIndexName(collection: ResolvedCollection, index: { name?: string, columns: string[] }): string {
+  // Index names are unique per database, not per table
+  const prefix = collection.tableName.slice(0, -collection.name.length)
+  const name = index.name || `idx_${collection.name}_${index.columns.join('_')}`
+  const base = prefix === DEFAULT_TABLE_PREFIX ? name : `${prefix}${name}`
 
   // Limit to 63 characters (PostgreSQL limit, most restrictive common limit)
   // SQLite allows 1024, D1 follows SQLite
@@ -332,7 +335,7 @@ export function generateCollectionIndexStatements(collection: ResolvedCollection
     }
 
     // Generate index name
-    const indexName = index.name || generateIndexName(collection.name, index.columns)
+    const indexName = generateIndexName(collection, index)
 
     // Quote column names for SQL safety
     const quotedColumns = index.columns.map(col => `"${col}"`).join(', ')
