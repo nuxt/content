@@ -6,7 +6,6 @@ import { fetchDatabase } from './api'
 import type { ContentEvent } from './event'
 import { refineContentFields } from './collection'
 import { listTables, pruneUnusedPrefixes, refreshHeartbeat } from './prune'
-import type { DatabaseDialect } from './prune'
 import type { DatabaseAdapter, RuntimeConfig } from '@nuxt/content'
 import { tables, checksums, checksumsStructure } from '#content/manifest'
 import localAdapter from '#content/local-adapter'
@@ -69,10 +68,6 @@ export default async function loadDatabaseAdapter(config: RuntimeConfig['content
 
 const checkDatabaseIntegrity = new Map<string, boolean>()
 const integrityCheckPromise = new Map<string, Promise<void> | null>()
-/**
- * Collections this process found ready, see `forgetMissingTables`
- */
-const checkedCollections = new Set<string>()
 export async function checkAndImportDatabaseIntegrity(event: ContentEvent, collection: string, config: RuntimeConfig['content']): Promise<void> {
   if (!shouldMaintainSharedDatabase(config)) {
     // Concurrent requests wait for a running maintenance: it may invalidate the integrity cache
@@ -80,18 +75,12 @@ export async function checkAndImportDatabaseIntegrity(event: ContentEvent, colle
     return _checkAndImportDatabaseIntegrityCached(event, collection, config)
   }
 
-  const current = maintenance = reclaimTablesIfPruned(config)
-    .catch((error) => {
-      // Retry on the next request rather than in an hour
-      nextMaintenanceAt = 0
-      console.warn('[@nuxt/content] Failed to check whether the content tables were pruned', error)
-    })
-    .finally(() => {
-      if (maintenance === current) {
-        maintenance = undefined
-      }
-    })
-  await current
+  maintenance = reclaimTablesIfPruned(config).catch((error) => {
+    // Retry on the next request rather than in an hour
+    nextMaintenanceAt = 0
+    console.warn('[@nuxt/content] Failed to check whether the content tables were pruned', error)
+  })
+  await maintenance
 
   await _checkAndImportDatabaseIntegrityCached(event, collection, config)
 
@@ -107,9 +96,6 @@ async function _checkAndImportDatabaseIntegrityCached(event: ContentEvent, colle
       const _integrityCheck = _checkAndImportDatabaseIntegrity(event, collection, checksums[collection]!, checksumsStructure[collection]!, config)
         .then((isValid) => {
           checkDatabaseIntegrity.set(collection, !isValid)
-          if (isValid) {
-            checkedCollections.add(collection)
-          }
         })
         .catch((error) => {
           console.error('Database integrity check failed', error)
@@ -220,18 +206,8 @@ async function _checkAndImportDatabaseIntegrity(event: ContentEvent, collection:
   return after?.version === integrityVersion
 }
 
-/**
- * Time of the next shared database maintenance (heartbeat and pruning) of this process
- */
 let nextMaintenanceAt = 0
-/**
- * Running maintenance, that concurrent requests wait for
- */
 let maintenance: Promise<void> | undefined
-/**
- * Whether this process wrote a heartbeat, so its info table is expected to exist
- */
-let hasHeartbeat = false
 
 function shouldMaintainSharedDatabase(config: RuntimeConfig['content']) {
   const prune = config.pruneUnusedPrefixes
@@ -249,80 +225,49 @@ function shouldMaintainSharedDatabase(config: RuntimeConfig['content']) {
   return true
 }
 
-function getDialect(config: RuntimeConfig['content']): DatabaseDialect {
-  return ['postgres', 'pglite'].includes(config.database.type) ? 'postgres' : 'sqlite'
-}
-
 /**
- * Refresh the heartbeat before trusting the integrity cache. When another deployment pruned, or
- * is pruning, the tables of this one, take them back so that the collections are imported again.
+ * Forget what was already imported when another deployment pruned the tables of this one
  */
 async function reclaimTablesIfPruned(config: RuntimeConfig['content']) {
   const db = await loadDatabaseAdapter(config)
-  const infoTable = tables.info!
-  const status = await refreshHeartbeat(db, infoTable, Date.now())
+  const existing = await listTables(db, config.database.type)
 
-  if (status === 'pruned' || (status === 'missing' && hasHeartbeat)) {
-    // Dropping the info table forgets every checksum, so every collection is imported again,
-    // and removes the `pruned` mark, so a prune still running stops before its next `DROP`.
-    // Errors propagate: the integrity cache must not be trusted until this succeeds.
-    await db.exec(`DROP TABLE IF EXISTS ${infoTable}`)
-    hasHeartbeat = false
-    checkDatabaseIntegrity.clear()
-    integrityCheckPromise.clear()
-    checkedCollections.clear()
-    return
-  }
-
-  if (status === 'alive') {
-    hasHeartbeat = true
-    await forgetMissingTables(db, getDialect(config))
-  }
-}
-
-/**
- * A prune can still drop a table its owner just imported again: checking the `pruned` mark and
- * dropping the table can't be one statement. Catch it on the next maintenance: forget the
- * checksum of every collection checked by this process whose table is missing.
- */
-async function forgetMissingTables(db: DatabaseAdapter, dialect: DatabaseDialect) {
-  if (!checkedCollections.size) {
-    return
-  }
-
-  const existing = new Set(await listTables(db, dialect))
-  for (const collection of checkedCollections) {
-    if (tables[collection] && !existing.has(tables[collection])) {
-      await db.exec(`DELETE FROM ${tables.info} WHERE id = ?`, [`checksum_${collection}`])
-      checkedCollections.delete(collection)
-      checkDatabaseIntegrity.delete(collection)
-      integrityCheckPromise.delete(collection)
+  if (existing.has(tables.info!.toLowerCase())) {
+    if (await refreshHeartbeat(db, tables.info!, Date.now())) {
+      // Checking the heartbeat and dropping a table are two statements, so a prune can still
+      // drop a table that was just imported again
+      for (const collection of Object.keys(tables)) {
+        if (!existing.has(tables[collection]!.toLowerCase())) {
+          await db.exec(`DELETE FROM ${tables.info} WHERE id = ? AND ready = true`, [`checksum_${collection}`])
+          checkDatabaseIntegrity.delete(collection)
+          integrityCheckPromise.delete(collection)
+        }
+      }
+      return
     }
+    // Forgets every checksum, and stops the prune if it is still running
+    await db.exec(`DROP TABLE IF EXISTS ${tables.info}`)
   }
+
+  checkDatabaseIntegrity.clear()
+  integrityCheckPromise.clear()
 }
 
 async function heartbeatAndPrune(config: RuntimeConfig['content']) {
-  const prune = config.pruneUnusedPrefixes
-  if (!prune) {
-    return
-  }
-
   const db = await loadDatabaseAdapter(config)
-  const infoTable = tables.info!
   const now = Date.now()
-  // The info table exists now that a collection was checked
-  if (await refreshHeartbeat(db, infoTable, now) !== 'alive') {
-    // Pruned right after the check: take the tables back on the next request
+  // On the first run, the info table was only created by the import
+  if (!await refreshHeartbeat(db, tables.info!, now)) {
+    // Pruned since the check: take the tables back on the next request
     nextMaintenanceAt = 0
     return
   }
-  hasHeartbeat = true
 
   const dropped = await pruneUnusedPrefixes(db, {
-    infoTable,
-    maxAge: prune.maxAge * 1000,
+    infoTable: tables.info!,
+    maxAge: (config.pruneUnusedPrefixes as { maxAge: number }).maxAge * 1000,
     now,
-    dialect: getDialect(config),
+    databaseType: config.database.type,
   })
   if (dropped.length) {
     console.info(`[@nuxt/content] Dropped the tables of unused table prefixes: ${dropped.join(', ')}`)

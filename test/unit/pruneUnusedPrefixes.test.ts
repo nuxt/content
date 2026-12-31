@@ -49,23 +49,22 @@ describe('pruneUnusedPrefixes', () => {
   }
 
   const tables = () => (sqlite.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`).all() as { name: string }[]).map(r => r.name)
-  const prune = (opts: Partial<Parameters<typeof pruneUnusedPrefixes>[1]> = {}) => pruneUnusedPrefixes(db, { infoTable: '_preview_main_info', maxAge: 7 * DAY, now: NOW, dialect: 'sqlite', ...opts })
+  const prune = (opts: Partial<Parameters<typeof pruneUnusedPrefixes>[1]> = {}) => pruneUnusedPrefixes(db, { infoTable: '_preview_main_info', maxAge: 7 * DAY, now: NOW, databaseType: 'sqlite', ...opts })
 
   it('writes and refreshes the heartbeat', async () => {
-    expect(await refreshHeartbeat(db, '_preview_main_info', 1)).toBe('missing')
+    await expect(refreshHeartbeat(db, '_preview_main_info', 1)).rejects.toThrow('no such table')
     await deploy('_preview_main_', ['docs'])
-    expect(await readHeartbeat(db, '_preview_main_info')).toBe(null)
-    expect(await refreshHeartbeat(db, '_preview_main_info', 1)).toBe('alive')
-    expect(await refreshHeartbeat(db, '_preview_main_info', 2)).toBe('alive')
+    expect(await readHeartbeat(db, '_preview_main_info')).toBe(undefined)
+    expect(await refreshHeartbeat(db, '_preview_main_info', 1)).toBe(true)
+    expect(await refreshHeartbeat(db, '_preview_main_info', 2)).toBe(true)
     expect(await readHeartbeat(db, '_preview_main_info')).toBe('2')
-    expect(await readHeartbeat(db, '_missing_info')).toBe(undefined)
   })
 
   it('never overwrites the mark of a prune', async () => {
     await deploy('_preview_main_', ['docs'], 1)
     sqlite.prepare(`UPDATE _preview_main_info SET "version" = ? WHERE id = ?`).run(PRUNED, HEARTBEAT_ID)
 
-    expect(await refreshHeartbeat(db, '_preview_main_info', NOW)).toBe('pruned')
+    expect(await refreshHeartbeat(db, '_preview_main_info', NOW)).toBe(false)
     expect(await readHeartbeat(db, '_preview_main_info')).toBe(PRUNED)
   })
 
@@ -114,7 +113,7 @@ describe('pruneUnusedPrefixes', () => {
     // The owner notices right after the first drop, and takes its tables back by dropping its info table
     onDrop = async () => {
       onDrop = undefined
-      expect(await refreshHeartbeat(db, '_preview_feat_info', NOW)).toBe('pruned')
+      expect(await refreshHeartbeat(db, '_preview_feat_info', NOW)).toBe(false)
       sqlite.exec('DROP TABLE _preview_feat_info')
     }
 
