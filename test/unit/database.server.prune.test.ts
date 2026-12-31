@@ -86,7 +86,7 @@ describe('checkAndImportDatabaseIntegrity with pruneUnusedPrefixes', () => {
     expect(exists('_a_docs')).toBe(true)
   })
 
-  test('never awaits a promise of a previous request', async () => {
+  test('never awaits the maintenance of a previous request', async () => {
     const previous = new WeakSet<Promise<unknown>>()
     const stopRecording = promiseHooks.onInit(promise => previous.add(promise))
     await query()
