@@ -348,7 +348,10 @@ export function generateCollectionTableDefinition(collection: ResolvedCollection
         ? wrapWithSingleQuote(property.default)
         : property.default
 
-      if (!(defaultValue instanceof Date) && typeof defaultValue === 'object') {
+      if (defaultValue === null && property.sqlType === NUMBER_SQL_TYPE) {
+        defaultValue = 'NULL'
+      }
+      else if (!(defaultValue instanceof Date) && typeof defaultValue === 'object') {
         defaultValue = wrapWithSingleQuote(JSON.stringify(defaultValue))
       }
       constraints.push(`DEFAULT ${defaultValue}`)

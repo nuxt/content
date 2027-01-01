@@ -93,4 +93,16 @@ describe.each(Object.keys(databases) as Array<keyof typeof databases>)('number f
       { id: 'd', order: null },
     ])
   }, 60_000)
+
+  test.each([
+    ['zod v3', z.object({ order: z.number().int().nullable().default(null), price: z.number().default(1.5) })],
+    ['zod v4', z4.object({ order: z4.int().nullable().default(null), price: z4.number().default(1.5) })],
+  ])('accepts null and a number as the default (%s)', async (_, schema) => {
+    const { db } = await insert(schema, [{ id: 'a' }, { id: 'b', order: 2, price: 3 }])
+
+    expect(await db.all('SELECT id, "order", price FROM _content_content ORDER BY id')).toEqual([
+      { id: 'a', order: null, price: 1.5 },
+      { id: 'b', order: 2, price: 3 },
+    ])
+  }, 60_000)
 })
