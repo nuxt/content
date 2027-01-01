@@ -1,6 +1,6 @@
 import { hash } from 'ohash'
 import type { Collection, ResolvedCollection, CollectionSource, DefinedCollection, ResolvedCollectionSource, CustomCollectionSource, ResolvedCustomCollectionSource } from '../types/collection'
-import { getOrderedSchemaKeys, describeProperty, getCollectionFieldsTypes } from '../runtime/internal/schema'
+import { getOrderedSchemaKeys, describeProperty, getCollectionFieldsTypes, NUMBER_SQL_TYPE, toSQLNumber } from '../runtime/internal/schema'
 import type { Draft07, ParsedContentFile } from '../types'
 import { defineLocalSource, defineGitSource } from './source'
 import { emptyStandardSchema, mergeStandardSchema, metaStandardSchema, pageStandardSchema, infoStandardSchema, detectSchemaVendor, replaceComponentSchemas } from './schema'
@@ -176,8 +176,8 @@ export function generateCollectionInsert(collection: ResolvedCollection, data: P
     else if (property?.sqlType === 'BOOLEAN') {
       values.push(!!valueToInsert)
     }
-    else if (property?.sqlType === 'INT') {
-      values.push(Number(valueToInsert))
+    else if (property?.sqlType === NUMBER_SQL_TYPE) {
+      values.push(toSQLNumber(valueToInsert))
     }
     else if (property?.sqlType === 'DATE') {
       values.push(`'${formatDate(valueToInsert as string)}'`)
@@ -348,7 +348,10 @@ export function generateCollectionTableDefinition(collection: ResolvedCollection
         ? wrapWithSingleQuote(property.default)
         : property.default
 
-      if (!(defaultValue instanceof Date) && typeof defaultValue === 'object') {
+      if (defaultValue === null && property.sqlType === NUMBER_SQL_TYPE) {
+        defaultValue = 'NULL'
+      }
+      else if (!(defaultValue instanceof Date) && typeof defaultValue === 'object') {
         defaultValue = wrapWithSingleQuote(JSON.stringify(defaultValue))
       }
       constraints.push(`DEFAULT ${defaultValue}`)

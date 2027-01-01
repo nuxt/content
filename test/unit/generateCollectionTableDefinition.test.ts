@@ -118,7 +118,7 @@ describe('generateCollectionTableDefinition', () => {
     expect(sql).toBe([
       `CREATE TABLE IF NOT EXISTS ${getTableName('content')} (`,
       'id TEXT PRIMARY KEY,',
-      ' "customField" INT DEFAULT 13,',
+      ' "customField" DOUBLE PRECISION DEFAULT 13,',
       ' "extension" VARCHAR,',
       ' "meta" TEXT,',
       ' "stem" VARCHAR,',
@@ -247,7 +247,7 @@ describe('generateCollectionTableDefinition', () => {
       ' "extension" VARCHAR,',
       ' "f1" BOOLEAN NULL,',
       ' "f2" VARCHAR NULL,',
-      ' "f3" INT NULL,',
+      ' "f3" DOUBLE PRECISION NULL,',
       ' "f4" DATE NULL,',
       ' "f5" TEXT NULL,',
       ' "f6" TEXT NULL,',

@@ -1,8 +1,26 @@
 import type { Draft07, Draft07DefinitionProperty, Draft07DefinitionPropertyAllOf, Draft07DefinitionPropertyAnyOf, Draft07DefinitionPropertyOneOf } from '@nuxt/content'
 
+/**
+ * SQL type of `number` and `integer` fields.
+ * PostgreSQL rounds decimals in `INT` columns and rejects values above 2^31, and drivers return
+ * `BIGINT` values as strings. Double precision is what a JavaScript number is, in every database.
+ */
+export const NUMBER_SQL_TYPE = 'DOUBLE PRECISION'
+
+/**
+ * SQL literal of a number field. Values that are not a finite number become `NULL`,
+ * because `NaN` or a bare word is invalid SQL and the whole document would be lost.
+ */
+export function toSQLNumber(value: unknown): number | 'NULL' {
+  const isNumeric = typeof value === 'number' || value instanceof Date || (typeof value === 'string' && value.trim() !== '')
+  const number = isNumeric ? Number(value) : Number.NaN
+  return Number.isFinite(number) ? number : 'NULL'
+}
+
 const propertyTypes = {
   string: 'VARCHAR',
-  number: 'INT',
+  number: NUMBER_SQL_TYPE,
+  integer: NUMBER_SQL_TYPE,
   boolean: 'BOOLEAN',
   date: 'DATE',
   datetime: 'DATETIME',
@@ -87,15 +105,17 @@ export function describeProperty(schema: Draft07, property: string) {
   }
 
   const type = (shape[property] as Draft07DefinitionProperty).type
+  const sqlType = getPropertyType(shape[property])
 
   const result: { name: string, sqlType: string, type?: string, default?: unknown, nullable: boolean, maxLength?: number, enum?: string[], json?: boolean } = {
     name: property,
-    sqlType: getPropertyType(shape[property]),
+    sqlType,
     type,
     nullable: false,
     maxLength: (shape[property] as Draft07DefinitionProperty).maxLength,
     enum: (shape[property] as Draft07DefinitionProperty).enum,
-    json: isJSONProperty(shape[property]),
+    // A nullable number can be an `anyOf`, but it is stored in a number column
+    json: isJSONProperty(shape[property]) && sqlType !== NUMBER_SQL_TYPE,
   }
 
   if ((shape[property] as Draft07DefinitionPropertyAnyOf).anyOf) {
@@ -138,7 +158,7 @@ export function getCollectionFieldsTypes(schema: Draft07) {
     else if (property.sqlType === 'DATE') {
       acc[key] = 'date'
     }
-    else if (property.sqlType === 'INT') {
+    else if (property.sqlType === NUMBER_SQL_TYPE) {
       acc[key] = 'number'
     }
     else {
