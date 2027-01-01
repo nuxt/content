@@ -72,4 +72,25 @@ describe.each(Object.keys(databases) as Array<keyof typeof databases>)('number f
       { id: 'b', order: null, price: 1.5 },
     ])
   }, 60_000)
+
+  test.each([
+    ['zod v3', z.object({ order: z.number().int().nullable() })],
+    ['zod v4', z4.object({ order: z4.int().nullable() })],
+    ['valibot', v.object({ order: v.nullable(v.pipe(v.number(), v.integer())) })],
+  ])('treats nullable integers as numbers (%s)', async (_, schema) => {
+    const { collection, db } = await insert(schema, [
+      { id: 'a', order: 2 },
+      { id: 'b', order: null },
+      { id: 'c', order: 'first' },
+      { id: 'd', order: Number.NaN },
+    ])
+
+    expect(collection.fields).toMatchObject({ order: 'number' })
+    expect(await db.all('SELECT id, "order" FROM _content_content ORDER BY id')).toEqual([
+      { id: 'a', order: 2 },
+      { id: 'b', order: null },
+      { id: 'c', order: null },
+      { id: 'd', order: null },
+    ])
+  }, 60_000)
 })

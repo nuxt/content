@@ -105,15 +105,17 @@ export function describeProperty(schema: Draft07, property: string) {
   }
 
   const type = (shape[property] as Draft07DefinitionProperty).type
+  const sqlType = getPropertyType(shape[property])
 
   const result: { name: string, sqlType: string, type?: string, default?: unknown, nullable: boolean, maxLength?: number, enum?: string[], json?: boolean } = {
     name: property,
-    sqlType: getPropertyType(shape[property]),
+    sqlType,
     type,
     nullable: false,
     maxLength: (shape[property] as Draft07DefinitionProperty).maxLength,
     enum: (shape[property] as Draft07DefinitionProperty).enum,
-    json: isJSONProperty(shape[property]),
+    // A nullable number can be an `anyOf`, but it is stored in a number column
+    json: isJSONProperty(shape[property]) && sqlType !== NUMBER_SQL_TYPE,
   }
 
   if ((shape[property] as Draft07DefinitionPropertyAnyOf).anyOf) {
